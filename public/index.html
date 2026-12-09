@@ -35,7 +35,7 @@ section>h2{font-size:22px;margin-bottom:12px;padding-bottom:6px;border-bottom:2p
 </header>
 <div class="wrap">
   <div class="notice">
-    <b>示範版：</b>目前按「送出訂單」會產生訂單內容供複製，尚未真正傳到店家。正式上線前會接上訂單收件。<br>
+    <b>線上訂購：</b>送出訂單後，我們會再與您聯絡確認訂單內容與付款方式。本網站不線上收款。<br>
     電話訂購：03-5836988 ／ 03-6027489 ／ 0933-836508
   </div>
 
@@ -121,7 +121,8 @@ section>h2{font-size:22px;margin-bottom:12px;padding-bottom:6px;border-bottom:2p
         <label class="f">② 備選店號<input type="text" id="s2i" inputmode="numeric"></label>
       </div>
     </fieldset>
-    <fieldset><legend>備註</legend><textarea id="note" rows="2"></textarea></fieldset>
+    <fieldset><legend>備註</legend><textarea id="note" rows="2" maxlength="500"></textarea></fieldset>
+    <input type="text" id="website" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0">
   </form></section>
 
   <style>
@@ -146,10 +147,11 @@ section>h2{font-size:22px;margin-bottom:12px;padding-bottom:6px;border-bottom:2p
       <button class="submit" id="go" type="button">送出訂單</button>
     </div>
     <div id="result" class="sum hide" style="margin-top:12px">
-      <h3 style="margin-bottom:8px">訂單內容</h3>
+      <h3 style="margin-bottom:4px;color:var(--ok)">訂單已送出</h3>
+      <p style="margin:0 0 8px">訂單編號：<b id="ono"></b>（請截圖或記下，聯絡時可提供）</p>
       <pre id="txt"></pre>
-      <button class="copy" id="cp" type="button">複製訂單</button>
-      <p class="hint" id="cpmsg">示範版尚未連線店家，正式版會直接送出。</p>
+      <button class="copy" id="cp" type="button">複製訂單內容</button>
+      <p class="hint" id="cpmsg">我們會再與您聯絡確認訂單內容與付款方式。</p>
     </div>
   </section>
 </div>
@@ -248,7 +250,8 @@ function view(){
 document.querySelectorAll("input[name=ship]").forEach(r=>r.addEventListener("change",view));
 $("same").addEventListener("change",()=>$("recvf").classList.toggle("hide",$("same").checked));
 $("recvf").classList.add("hide");
-$("go").addEventListener("click",()=>{
+const DIST=(()=>{const c=(new URLSearchParams(location.search).get("d")||"").trim().toLowerCase();return /^d\d{2,3}$/.test(c)?c:""})();
+$("go").addEventListener("click",async()=>{
   const r=calc(),s=ship(),v=id=>$(id).value.trim(),same=$("same").checked;
   let e="";
   if(!r.sel.length)e="請先選擇商品。";
@@ -265,7 +268,26 @@ $("go").addEventListener("click",()=>{
   L.push("","訂購商品：");r.sel.forEach(k=>L.push("・"+items[k].n+" × "+qty[k]+"　"+money(items[k].p*qty[k])));
   L.push("","商品小計："+money(r.sub),"運費："+money(r.fee),"總計："+money(r.total));
   if(v("note"))L.push("","備註："+v("note"));
-  $("txt").textContent=L.join("\n");$("result").classList.remove("hide");$("result").scrollIntoView({behavior:"smooth"});
+  const btn=$("go");btn.disabled=true;btn.textContent="送出中…";
+  try{
+    const resp=await fetch("/api/order",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({
+      d:DIST,ship:s,name:v("name"),phone:v("phone"),email:v("email"),same,rname:v("rname"),rphone:v("rphone"),
+      rdate:v("rdate"),zip:v("zip"),addr:v("addr"),s1n:v("s1n"),s1i:v("s1i"),s2n:v("s2n"),s2i:v("s2i"),note:v("note"),
+      website:$("website").value,items:r.sel.map(k=>({id:k,qty:qty[k]}))})});
+    const data=await resp.json().catch(()=>({}));
+    if(!resp.ok||!data.ok){$("err").textContent=data.error||"送出失敗，請稍後再試，或來電訂購。";return}
+    // 以伺服器重新計算的金額為準
+    const i=L.findIndex(x=>x.startsWith("商品小計："));
+    if(i>=0)L.splice(i,3,"商品小計："+money(data.subtotal),"運費："+money(data.fee),"總計："+money(data.total));
+    L.splice(1,0,"訂單編號："+data.orderNo);
+    $("ono").textContent=data.orderNo;
+    $("txt").textContent=L.join("\n");$("result").classList.remove("hide");$("result").scrollIntoView({behavior:"smooth"});
+    $("go").classList.add("hide");
+  }catch(_){
+    $("err").textContent="網路連線失敗，訂單未送出，請檢查網路後再試，或來電訂購。";
+  }finally{
+    btn.disabled=false;btn.textContent="送出訂單";
+  }
 });
 $("cp").addEventListener("click",async()=>{
   try{await navigator.clipboard.writeText($("txt").textContent);$("cpmsg").textContent="已複製。"}

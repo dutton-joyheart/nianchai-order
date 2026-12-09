@@ -1,0 +1,15 @@
+{
+  "name": "nianchai-order",
+  "version": "0.2.0",
+  "private": true,
+  "description": "歡喜心集 2027 年菜線上訂購單（臨時案子）",
+  "scripts": {
+    "catalog": "node scripts/extract-catalog.js",
+    "test": "node scripts/test.js && node scripts/test-handlers.js"
+  },
+  "engines": { "node": "20.x" },
+  "dependencies": {
+    "exceljs": "^4.4.0",
+    "pg": "^8.13.0"
+  }
+}

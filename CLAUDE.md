@@ -1,0 +1,24 @@
+# 年菜訂購單（臨時案子）交接說明
+
+歡喜心集 2027 年菜線上訂購單。取代 Google Form：客戶下單 → 存資料庫 → 曉韻在後台查訂單與報表。**不線上收款**，後續由人工處理。
+
+## 硬性規則
+- **不得動 ERP 資料庫**（Dutton Digitalization Project）。本案資料在 Supabase 專案 happy-lamrim（ref: yebpcfgszyonmzjcqhpq）的獨立 schema `nianchai`，**不得放進 `public`**，也不得碰課程網站的任何表。
+- 資料庫 schema 若有修改，必須同步更新專案文件 `claude/nianchai-er-and-data-dictionary.md`（ER Diagram + Data Dictionary）。
+- 專案結束時：先在後台匯出 Excel 存檔 → `DROP SCHEMA nianchai CASCADE; DROP ROLE nianchai_app;` → 刪除 Vercel 專案。
+
+## 架構
+- 部署：Vercel（無框架）。`public/` 為靜態頁，`api/` 為 serverless functions，`vercel.json` 設 outputDirectory=public。
+- 瀏覽器不直接連 Supabase。所有讀寫經 `api/*`，以專用角色 `nianchai_app`（只能 SELECT distributors、SELECT/INSERT orders 與 order_items）連線。
+- 環境變數（只放 Vercel，不進 git）：`DATABASE_URL`（nianchai_app 的連線字串，走 pooler）、`ADMIN_PASSWORD`（≥16 字元，曉韻後台密碼）、`SESSION_SECRET`（≥32 字元）。
+- 價目表：前台 `public/index.html` 內的 SETS/PICKS/ALL 是來源；`npm run catalog` 產生 `lib/catalog.json`，伺服器以它重算金額，不採信前端價格。**改價格/商品後必須重跑 `npm run catalog`。**
+- 經銷商：網址 `?d=d01`～`d10`；無效或停用的代碼歸「直接下單」（distributor_id 為空）。新增經銷商＝在 `nianchai.distributors` 新增一筆（代碼格式 `d` + 2~3 位數字）。只用代碼，不存名稱。
+- 運費：宅配單筆 ≤1800 收 225，>1800 免運；自取免運；**7-11 冷凍交貨便運費待曉韻確認，目前當作免運**（`lib/order.js` 的 `shippingFee`）。
+- 後台 `/admin.html`：單一共用密碼登入（HttpOnly cookie，12 小時）；訂單列表、依經銷商篩選、關鍵字搜尋、各經銷商統計、商品彙總、匯出 Excel（4 個工作表）。
+
+## 測試
+`npm test`（單元）、`node scripts/test-handlers.js`（API 與 Excel，使用假資料庫）。
+
+## 待確認（曉韻）
+- 7-11 冷凍交貨便運費。
+- 吉祥如意套組是否奶素（目前標奶素，內含豆酥鱈魚）。

@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>年菜訂單後台</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{--bg:#faf6ef;--card:#fff;--ink:#2b2220;--mute:#7a6c66;--red:#b3261e;--gold:#b8892b;--line:#e8dfd2;--ok:#2f6b3f;
+--sans:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif}
+@media (prefers-color-scheme:dark){:root{--bg:#1d1715;--card:#2a211e;--ink:#f3e9e1;--mute:#b3a49b;--red:#e0574d;--gold:#d9a84a;--line:#43362f;--ok:#7bc58f;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);line-height:1.55}
+header{background:var(--red);color:#fff;padding:14px 16px;display:flex;justify-content:space-between;align-items:center;gap:12px}
+header h1{margin:0;font-size:18px}
+.wrap{max-width:1100px;margin:0 auto;padding:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:14px}
+h2{font-size:16px;margin:0 0 10px}
+input,select,button{font:inherit;font-size:15px;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+button{cursor:pointer;background:var(--red);color:#fff;border-color:var(--red)}
+button.ghost{background:transparent;color:var(--red)}
+button:disabled{opacity:.6;cursor:default}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.hide{display:none!important}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{color:var(--mute);font-weight:500;white-space:nowrap}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+.scroll{overflow-x:auto}
+tr.o{cursor:pointer}
+tr.o:hover{background:rgba(184,137,43,.08)}
+tr.det td{background:rgba(184,137,43,.06)}
+.det ul{margin:0;padding-left:18px}
+.det .kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 16px;margin-bottom:8px}
+.det .kv span{color:var(--mute)}
+.tag{display:inline-block;font-size:12px;padding:0 8px;border-radius:99px;border:1px solid var(--gold);color:var(--gold)}
+.err{color:var(--red);font-size:14px;margin:8px 0 0}
+.muted{color:var(--mute);font-size:13px}
+#login{max-width:360px;margin:60px auto}
+</style>
+</head>
+<body>
+<header><h1>歡喜心集 年菜訂單後台</h1><button id="out" class="ghost hide" style="color:#fff;border-color:#fff">登出</button></header>
+<div class="wrap">
+
+<div id="login" class="card">
+  <h2>登入</h2>
+  <form id="lf" class="row" style="flex-direction:column;align-items:stretch">
+    <input type="password" id="pw" placeholder="後台密碼" autocomplete="current-password" required>
+    <button type="submit" id="lb">登入</button>
+    <p class="err" id="le" role="alert"></p>
+  </form>
+</div>
+
+<div id="app" class="hide">
+  <div class="card">
+    <h2>各經銷商統計</h2>
+    <div class="scroll"><table id="bd"></table></div>
+  </div>
+
+  <div class="card">
+    <div class="row">
+      <select id="fd" aria-label="經銷商"></select>
+      <input type="search" id="fq" placeholder="搜尋姓名／電話／訂單編號" style="flex:1;min-width:180px">
+      <button id="fs" type="button">查詢</button>
+      <button id="fx" type="button" class="ghost">匯出 Excel</button>
+    </div>
+    <p class="muted" id="cnt" style="margin:8px 0 0"></p>
+  </div>
+
+  <div class="card">
+    <h2>訂單</h2>
+    <div class="scroll"><table id="ot"></table></div>
+  </div>
+
+  <div class="card">
+    <h2>商品彙總 <span class="muted">（依上方篩選條件）</span></h2>
+    <div class="scroll"><table id="it"></table></div>
+  </div>
+</div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const money=n=>"NT$ "+Number(n).toLocaleString();
+const lab=c=>c||"直接下單";
+const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const tw=d=>new Date(d).toLocaleString("zh-TW",{timeZone:"Asia/Taipei",hour12:false,month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit"});
+const twFull=d=>new Date(d).toLocaleString("zh-TW",{timeZone:"Asia/Taipei",hour12:false});
+let fdInit=false;
+
+async function api(path,opt){
+  const r=await fetch(path,opt);
+  if(r.status===401){show(false);throw new Error("auth")}
+  return r;
+}
+function show(on){
+  $("login").classList.toggle("hide",on);$("app").classList.toggle("hide",!on);$("out").classList.toggle("hide",!on);
+}
+function qs(){return new URLSearchParams({d:$("fd").value,q:$("fq").value.trim()}).toString()}
+
+async function load(){
+  const r=await api("/api/admin/data?"+qs());
+  if(!r.ok){$("cnt").textContent="讀取失敗，請重新整理";return}
+  const j=await r.json();
+  if(!fdInit){
+    $("fd").innerHTML='<option value="">全部經銷商</option><option value="direct">直接下單</option>'+
+      j.byDistributor.filter(x=>x.code).map(x=>`<option value="${esc(x.code)}">${esc(x.code)}</option>`).join("");
+    fdInit=true;
+  }
+  const tot=j.byDistributor.reduce((a,x)=>({o:a.o+x.orders,m:a.m+x.amount}),{o:0,m:0});
+  $("bd").innerHTML='<tr><th>經銷商</th><th class="n">訂單數</th><th class="n">含運總額</th></tr>'+
+    j.byDistributor.map(x=>`<tr><td>${esc(lab(x.code))}</td><td class="n">${x.orders}</td><td class="n">${money(x.amount)}</td></tr>`).join("")+
+    `<tr><th>合計</th><th class="n">${tot.o}</th><th class="n">${money(tot.m)}</th></tr>`;
+  const sum=j.orders.reduce((a,o)=>a+o.total,0);
+  $("cnt").textContent=`符合 ${j.orders.length} 筆，合計 ${money(sum)}`+(j.orders.length>=3000?"（僅顯示最新 3000 筆）":"");
+  $("ot").innerHTML='<tr><th>編號</th><th>時間</th><th>經銷商</th><th>訂購人</th><th>取貨</th><th class="n">總計</th></tr>'+
+    (j.orders.length?j.orders.map(o=>`<tr class="o" data-i="${o.id}"><td>${esc(o.order_no)}</td><td>${tw(o.created_at)}</td><td><span class="tag">${esc(lab(o.distributor_code))}</span></td><td>${esc(o.orderer_name)}<br><span class="muted">${esc(o.orderer_phone)}</span></td><td>${esc(o.ship_method)}</td><td class="n">${money(o.total)}</td></tr>`).join(""):'<tr><td colspan="6" class="muted">沒有符合的訂單</td></tr>');
+  window._orders=Object.fromEntries(j.orders.map(o=>[o.id,o]));
+  $("it").innerHTML='<tr><th>代碼</th><th>商品</th><th class="n">總數量</th><th class="n">金額</th></tr>'+
+    (j.itemTotals.length?j.itemTotals.map(x=>`<tr><td>${esc(x.code)}</td><td>${esc(x.name)}</td><td class="n">${x.qty}</td><td class="n">${money(x.amount)}</td></tr>`).join(""):'<tr><td colspan="4" class="muted">沒有資料</td></tr>');
+}
+
+$("ot").addEventListener("click",e=>{
+  const tr=e.target.closest("tr.o");if(!tr)return;
+  const nx=tr.nextElementSibling;
+  if(nx&&nx.classList.contains("det")){nx.remove();return}
+  const o=window._orders[tr.dataset.i];
+  const addr=o.ship_method==="快遞宅配"?`${esc(o.zip)} ${esc(o.address)}`:
+    o.ship_method==="7-11 冷凍交貨便"?`門市① ${esc(o.store1_name)}（${esc(o.store1_no)}）`+(o.store2_name?`；備選② ${esc(o.store2_name)}（${esc(o.store2_no)}）`:""):"自取（711 星都心門市門口）";
+  const d=document.createElement("tr");d.className="det";
+  d.innerHTML=`<td colspan="6"><div class="kv">
+    <div><span>下單時間</span> ${twFull(o.created_at)}</div>
+    <div><span>訂購人</span> ${esc(o.orderer_name)} ${esc(o.orderer_phone)} ${esc(o.orderer_email||"")}</div>
+    <div><span>收件人</span> ${o.receiver_same?"同訂購人":esc(o.receiver_name)+" "+esc(o.receiver_phone)}</div>
+    <div><span>取貨</span> ${esc(o.ship_method)}</div>
+    <div><span>地址／門市</span> ${addr}</div>
+    ${o.want_date?`<div><span>希望到貨日</span> ${esc(o.want_date)}</div>`:""}
+    ${o.note?`<div><span>備註</span> ${esc(o.note)}</div>`:""}</div>
+    <ul>${o.items.map(i=>`<li>${esc(i.name)} × ${i.qty}　${money(i.line)}</li>`).join("")}</ul>
+    <div style="margin-top:6px">商品小計 ${money(o.subtotal)}　運費 ${money(o.shipping_fee)}　<b>總計 ${money(o.total)}</b></div></td>`;
+  tr.after(d);
+});
+
+$("fs").onclick=()=>load().catch(()=>{});
+$("fd").onchange=()=>load().catch(()=>{});
+$("fq").addEventListener("keydown",e=>{if(e.key==="Enter")load().catch(()=>{})});
+$("fx").onclick=()=>{location.href="/api/admin/export?"+qs()};
+$("out").onclick=async()=>{await fetch("/api/admin/logout",{method:"POST"});fdInit=false;show(false)};
+
+$("lf").addEventListener("submit",async e=>{
+  e.preventDefault();$("le").textContent="";$("lb").disabled=true;
+  try{
+    const r=await fetch("/api/admin/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({password:$("pw").value})});
+    if(!r.ok){$("le").textContent=r.status===401?"密碼不正確":"登入失敗，請稍後再試";return}
+    $("pw").value="";show(true);await load();
+  }catch(_){$("le").textContent="網路連線失敗"}
+  finally{$("lb").disabled=false}
+});
+
+// 已有有效登入就直接進入
+fetch("/api/admin/data?d=&q=").then(r=>{if(r.ok){show(true);load()}}).catch(()=>{});
+</script>
+</body>
+</html>

@@ -1,0 +1,95 @@
+const ExcelJS = require('exceljs');
+const { requireAdmin } = require('../../lib/auth');
+const { fetchOrders, fetchByDistributor, itemTotals } = require('../../lib/admin-query');
+
+const tw = d => new Date(d).toLocaleString('zh-TW', { timeZone: 'Asia/Taipei', hour12: false });
+const label = c => c || '直接下單';
+
+function styleHeader(ws) {
+  const r = ws.getRow(1);
+  r.font = { bold: true, color: { argb: 'FFFFFFFF' } };
+  r.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFB3261E' } };
+  r.alignment = { vertical: 'middle' };
+  ws.views = [{ state: 'frozen', ySplit: 1 }];
+}
+
+module.exports = async (req, res) => {
+  if (!requireAdmin(req, res)) return;
+  try {
+    const { d = '', q = '' } = req.query;
+    const [orders, byDist] = await Promise.all([fetchOrders({ d, q }), fetchByDistributor()]);
+
+    const wb = new ExcelJS.Workbook();
+    wb.created = new Date();
+
+    const s1 = wb.addWorksheet('訂單');
+    s1.columns = [
+      { header: '訂單編號', key: 'no', width: 14 }, { header: '下單時間', key: 'at', width: 20 },
+      { header: '經銷商', key: 'dist', width: 10 }, { header: '取貨方式', key: 'ship', width: 16 },
+      { header: '訂購人', key: 'name', width: 12 }, { header: '訂購人電話', key: 'phone', width: 14 },
+      { header: 'Email', key: 'email', width: 24 }, { header: '收件人', key: 'rname', width: 12 },
+      { header: '收件人電話', key: 'rphone', width: 14 }, { header: '希望到貨日', key: 'want', width: 12 },
+      { header: '郵遞區號', key: 'zip', width: 10 }, { header: '地址', key: 'addr', width: 36 },
+      { header: '7-11 門市①', key: 's1', width: 20 }, { header: '7-11 備選②', key: 's2', width: 20 },
+      { header: '商品', key: 'items', width: 50 }, { header: '商品小計', key: 'sub', width: 10 },
+      { header: '運費', key: 'fee', width: 8 }, { header: '總計', key: 'tot', width: 10 },
+      { header: '備註', key: 'note', width: 30 },
+    ];
+    orders.forEach(o => s1.addRow({
+      no: o.order_no, at: tw(o.created_at), dist: label(o.distributor_code), ship: o.ship_method,
+      name: o.orderer_name, phone: o.orderer_phone, email: o.orderer_email || '',
+      rname: o.receiver_name, rphone: o.receiver_phone, want: o.want_date || '',
+      zip: o.zip || '', addr: o.address || '',
+      s1: o.store1_name ? `${o.store1_name}（${o.store1_no}）` : '',
+      s2: o.store2_name ? `${o.store2_name}（${o.store2_no}）` : '',
+      items: o.items.map(i => `${i.name}×${i.qty}`).join('、'),
+      sub: o.subtotal, fee: o.shipping_fee, tot: o.total, note: o.note || '',
+    }));
+    // 電話、郵遞區號、店號等存成文字，避免開頭 0 被吃掉
+    ['phone', 'rphone', 'zip'].forEach(k => { s1.getColumn(k).numFmt = '@'; });
+    styleHeader(s1);
+
+    const s2 = wb.addWorksheet('商品明細');
+    s2.columns = [
+      { header: '訂單編號', key: 'no', width: 14 }, { header: '經銷商', key: 'dist', width: 10 },
+      { header: '商品代碼', key: 'code', width: 10 }, { header: '商品名稱', key: 'name', width: 34 },
+      { header: '單價', key: 'price', width: 10 }, { header: '數量', key: 'qty', width: 8 },
+      { header: '小計', key: 'line', width: 10 },
+    ];
+    orders.forEach(o => o.items.forEach(i => s2.addRow({
+      no: o.order_no, dist: label(o.distributor_code), code: i.code, name: i.name,
+      price: i.price, qty: i.qty, line: i.line,
+    })));
+    styleHeader(s2);
+
+    const s3 = wb.addWorksheet('商品彙總');
+    s3.columns = [
+      { header: '商品代碼', key: 'code', width: 10 }, { header: '商品名稱', key: 'name', width: 34 },
+      { header: '總數量', key: 'qty', width: 10 }, { header: '金額', key: 'amount', width: 12 },
+    ];
+    itemTotals(orders).forEach(r => s3.addRow(r));
+    styleHeader(s3);
+
+    const s4 = wb.addWorksheet('經銷商統計');
+    s4.columns = [
+      { header: '經銷商', key: 'dist', width: 12 }, { header: '訂單數', key: 'orders', width: 10 },
+      { header: '商品小計', key: 'subtotal', width: 12 }, { header: '含運總額', key: 'amount', width: 12 },
+    ];
+    byDist.forEach(r => s4.addRow({ dist: label(r.code), orders: r.orders, subtotal: r.subtotal, amount: r.amount }));
+    s4.addRow({ dist: '合計', orders: byDist.reduce((a, r) => a + r.orders, 0),
+      subtotal: byDist.reduce((a, r) => a + r.subtotal, 0), amount: byDist.reduce((a, r) => a + r.amount, 0) })
+      .font = { bold: true };
+    styleHeader(s4);
+
+    const buf = await wb.xlsx.writeBuffer();
+    const stamp = new Date().toLocaleString('sv-SE', { timeZone: 'Asia/Taipei' }).replace(/[-: ]/g, '').slice(0, 12);
+    const tag = d === 'direct' ? '_直接下單' : /^d\d+$/.test(d) ? '_' + d : '';
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    res.setHeader('Content-Disposition', `attachment; filename*=UTF-8''${encodeURIComponent('年菜訂單' + tag + '_' + stamp + '.xlsx')}`);
+    res.setHeader('Cache-Control', 'no-store');
+    res.status(200).send(Buffer.from(buf));
+  } catch (e) {
+    console.error('export failed', e.message);
+    res.status(500).json({ error: '匯出失敗' });
+  }
+};

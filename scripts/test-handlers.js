@@ -1,0 +1,58 @@
+// 以假資料測試 API 處理器與 Excel 匯出（不連資料庫）
+const assert = require('assert'), path = require('path');
+process.env.ADMIN_PASSWORD = 'x'.repeat(20); process.env.SESSION_SECRET = 'y'.repeat(40);
+const dbPath = require.resolve('../lib/db'), aqPath = require.resolve('../lib/admin-query');
+
+const calls = [];
+const fakeClient = {
+  query: async (sql, p) => { calls.push([sql.trim().split(/\s+/)[0], p]);
+    if (/by_phone/.test(sql)) return { rows: [{ by_phone: 0, all_recent: 0 }] };
+    if (/from nianchai.distributors where code/.test(sql)) return { rowCount: p[0] === 'd03' ? 1 : 0, rows: p[0] === 'd03' ? [{ id: 3 }] : [] };
+    if (/insert into nianchai.orders/.test(sql)) return { rows: [{ id: 1, order_no: 'N1209-0001' }] };
+    return { rows: [], rowCount: 0 };
+  },
+  release() {},
+};
+require.cache[dbPath] = { id: dbPath, filename: dbPath, loaded: true, exports: { getPool: () => ({ connect: async () => fakeClient }) } };
+
+const mkRes = () => { const r = { headers: {}, code: 200, setHeader(k, v) { this.headers[k] = v }, status(c) { this.code = c; return this }, json(b) { this.body = b; return this }, send(b) { this.body = b; return this } }; return r; };
+const order = require('../api/order');
+const body = (o = {}) => ({ d: 'd03', ship: '快遞宅配', name: '王', phone: '0912345678', same: true, zip: '300', addr: '新竹', items: [{ id: 'S1', qty: 1 }], ...o });
+
+(async () => {
+  let r = mkRes(); await order({ method: 'GET' }, r); assert.strictEqual(r.code, 405);
+  r = mkRes(); await order({ method: 'POST', body: body({ items: [] }) }, r); assert.strictEqual(r.code, 400);
+  r = mkRes(); await order({ method: 'POST', body: body({ website: 'bot' }) }, r); assert.strictEqual(r.code, 200); assert.strictEqual(calls.length, 0, '機器人不應寫入');
+  r = mkRes(); await order({ method: 'POST', body: body() }, r);
+  assert.strictEqual(r.code, 200); assert.strictEqual(r.body.total, 2100); assert.strictEqual(r.body.orderNo, 'N1209-0001');
+  const ins = calls.find(c => c[0] === 'insert' && Array.isArray(c[1]) && c[1].length === 19); assert.strictEqual(ins[1][0], 3, 'd03 應對到 distributor_id=3');
+  calls.length = 0;
+  r = mkRes(); await order({ method: 'POST', body: body({ d: 'd99' }) }, r);
+  assert.strictEqual(r.code, 200); assert.strictEqual(calls.find(c => c[0] === 'insert' && c[1] && c[1].length === 19)[1][0], null, '無效代碼歸直接下單');
+  r = mkRes(); await order({ method: 'POST', body: body({ d: "d01'; drop table x;--" }) }, r);
+  assert.strictEqual(r.code, 200); // 非法代碼字串被忽略
+  console.log('ok - order API');
+
+  // Excel 匯出
+  const orders = [{ order_no: 'N1209-0001', created_at: new Date().toISOString(), distributor_code: 'd03', ship_method: '快遞宅配',
+    orderer_name: '王', orderer_phone: '0912345678', orderer_email: null, receiver_name: '王', receiver_phone: '0912345678', want_date: null,
+    zip: '300', address: '新竹', store1_name: null, store2_name: null, note: null, subtotal: 2100, shipping_fee: 0, total: 2100,
+    items: [{ code: 'S1', name: '福氣圓滿', price: 2100, qty: 1, line: 2100 }] }];
+  const real = require('../lib/admin-query');
+  require.cache[aqPath].exports = { fetchOrders: async () => orders, fetchByDistributor: async () => [{ code: 'd03', orders: 1, subtotal: 2100, amount: 2100 }, { code: null, orders: 0, subtotal: 0, amount: 0 }], itemTotals: real.itemTotals };
+  const auth = require('../lib/auth'); const exp = require('../api/admin/export');
+  r = mkRes(); await exp({ headers: {}, query: {} }, r); assert.strictEqual(r.code, 401);
+  r = mkRes(); await exp({ headers: { cookie: 'nc_admin=' + auth.makeToken() }, query: { d: 'd03' } }, r);
+  assert.strictEqual(r.code, 200); assert.ok(/spreadsheetml/.test(r.headers['Content-Type']));
+  const ExcelJS = require('exceljs'); const wb = new ExcelJS.Workbook(); await wb.xlsx.load(r.body);
+  assert.deepStrictEqual(wb.worksheets.map(w => w.name), ['訂單', '商品明細', '商品彙總', '經銷商統計']);
+  assert.strictEqual(wb.getWorksheet('訂單').getRow(2).getCell(3).value, 'd03');
+  assert.strictEqual(wb.getWorksheet('經銷商統計').getRow(4).getCell(1).value, '合計');
+  console.log('ok - Excel 匯出（4 個工作表）', decodeURIComponent(r.headers['Content-Disposition']).slice(0, 80));
+
+  // 後台 API 未登入一律 401
+  for (const f of ['data']) { r = mkRes(); await require('../api/admin/' + f)({ headers: {}, query: {} }, r); assert.strictEqual(r.code, 401); }
+  r = mkRes(); await require('../api/admin/login')({ method: 'POST', body: { password: 'wrong' } }, r); assert.strictEqual(r.code, 401);
+  r = mkRes(); await require('../api/admin/login')({ method: 'POST', body: { password: 'x'.repeat(20) } }, r); assert.strictEqual(r.code, 200); assert.ok(/HttpOnly/.test(r.headers['Set-Cookie']));
+  console.log('ok - 後台驗證');
+})().catch(e => { console.error('FAIL', e); process.exit(1); });
