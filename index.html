@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>歡喜心集 2027 年菜訂購</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap">
+<style>
+/* 設計方向：喜慶紅配暖米白，標題用宋體，內文用黑體；手機單欄、桌面雙欄商品格。 */
+:root{--bg:#faf6ef;--card:#ffffff;--ink:#2b2220;--mute:#7a6c66;--red:#b3261e;--red-d:#8e1d17;--gold:#b8892b;--line:#e8dfd2;--ok:#2f6b3f;
+--serif:"Noto Serif TC","Songti TC",serif;--sans:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1d1715;--card:#2a211e;--ink:#f3e9e1;--mute:#b3a49b;--red:#e0574d;--red-d:#c9443a;--gold:#d9a84a;--line:#43362f;--ok:#7bc58f;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#1d1715;--card:#2a211e;--ink:#f3e9e1;--mute:#b3a49b;--red:#e0574d;--red-d:#c9443a;--gold:#d9a84a;--line:#43362f;--ok:#7bc58f;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);line-height:1.6;padding-bottom:110px}
+h1,h2,h3{font-family:var(--serif);text-wrap:balance;margin:0}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{background:var(--red);color:#fff;padding:28px 16px 22px;text-align:center}
+header h1{font-size:28px;letter-spacing:.08em}
+header p{margin:6px 0 0;font-size:14px;opacity:.92}
+.wrap{max-width:960px;margin:0 auto;padding:0 16px}
+.notice{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--gold);border-radius:8px;padding:12px 14px;margin:16px 0;font-size:14px}
+.notice b{color:var(--red)}
+section{margin:28px 0}
+section>h2{font-size:22px;margin-bottom:12px;padding-bottom:6px;border-bottom:2px solid var(--red)}
+</style>
+<header>
+  <h1>歡喜心集 2027 年菜</h1>
+  <p>冷凍年菜訂購單 ｜ 2027/1/18–1/27 陸續出貨</p>
+</header>
+<div class="wrap">
+  <div class="notice">
+    <b>示範版：</b>目前按「送出訂單」會產生訂單內容供複製，尚未真正傳到店家。正式上線前會接上訂單收件。<br>
+    電話訂購：03-5836988 ／ 03-6027489 ／ 0933-836508
+  </div>
+
+  <style>
+  .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  @media (max-width:640px){.grid{grid-template-columns:minmax(0,1fr)}}
+  .item{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:8px}
+  .item.on{border-color:var(--red);box-shadow:0 0 0 1px var(--red)}
+  .item .top{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+  .item h3{font-size:17px;line-height:1.35}
+  .price{font-weight:700;color:var(--red);white-space:nowrap;font-variant-numeric:tabular-nums}
+  .desc{font-size:13px;color:var(--mute);margin:0}
+  .tags{display:flex;gap:6px;flex-wrap:wrap}
+  .tag{font-size:12px;padding:1px 8px;border-radius:99px;border:1px solid var(--ok);color:var(--ok)}
+  .tag.milk{border-color:var(--gold);color:var(--gold)}
+  .qty{display:flex;align-items:center;gap:10px;margin-top:auto;justify-content:flex-end}
+  .qty button{width:40px;height:40px;border-radius:50%;border:1px solid var(--red);background:transparent;color:var(--red);font-size:22px;line-height:1;cursor:pointer}
+  .qty button:active{background:var(--red);color:#fff}
+  .qty output{min-width:28px;text-align:center;font-size:18px;font-weight:700;font-variant-numeric:tabular-nums}
+  .set{border-top:4px solid var(--gold)}
+  .set ol{margin:0;padding-left:20px;font-size:13px;color:var(--mute)}
+  .sub{font-size:15px;color:var(--mute);margin:18px 0 8px;font-weight:700}
+  button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+  </style>
+
+  <section id="sets"><h2>年菜套組</h2><div class="grid" id="g-sets"></div></section>
+  <section id="picks"><h2>精選年菜</h2><div class="grid" id="g-picks"></div></section>
+  <section id="all"><h2>全年經典熱銷商品</h2><div id="g-all"></div></section>
+
+  <style>
+  form{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px}
+  fieldset{border:0;padding:0;margin:0 0 18px}
+  legend{font-family:var(--serif);font-weight:700;font-size:18px;margin-bottom:8px;padding:0}
+  .row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  @media (max-width:640px){.row{grid-template-columns:minmax(0,1fr)}}
+  label.f{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--mute)}
+  input[type=text],input[type=tel],input[type=email],input[type=date],textarea{font:inherit;font-size:16px;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);width:100%}
+  .opts{display:flex;flex-wrap:wrap;gap:8px}
+  .opts label{border:1px solid var(--line);border-radius:8px;padding:10px 14px;cursor:pointer;background:var(--bg)}
+  .opts label:has(input:checked){border-color:var(--red);background:var(--red);color:#fff}
+  .opts input{position:absolute;opacity:0}
+  .opts label:has(input:focus-visible){outline:3px solid var(--gold)}
+  .same{display:flex;gap:8px;align-items:center;margin:10px 0;font-size:15px}
+  .hint{font-size:13px;color:var(--mute);margin:6px 0 0}
+  .hide{display:none!important}
+  </style>
+  <section id="info"><h2>取貨與聯絡資訊</h2>
+  <form id="f" novalidate>
+    <fieldset><legend>取貨方式</legend>
+      <div class="opts">
+        <label><input type="radio" name="ship" value="快遞宅配" checked>快遞宅配</label>
+        <label><input type="radio" name="ship" value="7-11 冷凍交貨便">7-11 冷凍交貨便</label>
+        <label><input type="radio" name="ship" value="自取（711 星都心門市門口）">自取（711 星都心門市門口）</label>
+      </div>
+      <p class="hint" id="shiphint">新竹物流冷凍宅配，限台灣地區。單筆超過 1800 元（含折扣後）免運費，未達收 225 元運費。春節物流尖峰，無法指定配送日期與時段，也無法保證隔日到貨。</p>
+    </fieldset>
+    <fieldset><legend>訂購人</legend>
+      <div class="row">
+        <label class="f">姓名<input type="text" id="name" autocomplete="name" required></label>
+        <label class="f">電話<input type="tel" id="phone" autocomplete="tel" inputmode="tel" required></label>
+        <label class="f">Email<input type="email" id="email" autocomplete="email"></label>
+      </div>
+    </fieldset>
+    <fieldset id="recv"><legend>收件人</legend>
+      <label class="same"><input type="checkbox" id="same" checked>同訂購人</label>
+      <div class="row" id="recvf">
+        <label class="f">收件人姓名<input type="text" id="rname"></label>
+        <label class="f">收件人電話<input type="tel" id="rphone" inputmode="tel"></label>
+        <label class="f" id="wantdate">希望到貨日期（僅供參考）<input type="date" id="rdate"></label>
+      </div>
+    </fieldset>
+    <fieldset id="home"><legend>宅配地址</legend>
+      <div class="row">
+        <label class="f">郵遞區號<input type="text" id="zip" inputmode="numeric" maxlength="5"></label>
+        <label class="f">地址<input type="text" id="addr" autocomplete="street-address"></label>
+      </div>
+    </fieldset>
+    <fieldset id="store" class="hide"><legend>7-11 門市</legend>
+      <div class="row">
+        <label class="f">① 店名<input type="text" id="s1n"></label>
+        <label class="f">① 店號<input type="text" id="s1i" inputmode="numeric"></label>
+        <label class="f">② 備選店名<input type="text" id="s2n"></label>
+        <label class="f">② 備選店號<input type="text" id="s2i" inputmode="numeric"></label>
+      </div>
+    </fieldset>
+    <fieldset><legend>備註</legend><textarea id="note" rows="2"></textarea></fieldset>
+  </form></section>
+
+  <style>
+  .sum{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px}
+  .sum ul{list-style:none;margin:0 0 10px;padding:0}
+  .sum li{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px dashed var(--line);font-size:15px}
+  .sum .t{display:flex;justify-content:space-between;padding:4px 0;font-variant-numeric:tabular-nums}
+  .sum .g{font-size:20px;font-weight:700;color:var(--red)}
+  .err{color:var(--red);font-size:14px;margin:8px 0 0}
+  .submit{width:100%;margin-top:12px;padding:14px;font-size:18px;font-weight:700;border:0;border-radius:10px;background:var(--red);color:#fff;cursor:pointer;font-family:var(--sans)}
+  .submit:active{background:var(--red-d)}
+  pre{white-space:pre-wrap;word-break:break-word;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:12px;font:14px/1.6 var(--sans)}
+  .copy{padding:10px 18px;border-radius:8px;border:1px solid var(--red);background:transparent;color:var(--red);font-size:16px;cursor:pointer}
+  </style>
+  <section id="summary"><h2>訂單確認</h2>
+    <div class="sum">
+      <ul id="lines"><li style="color:var(--mute)">還沒有選擇商品</li></ul>
+      <div class="t"><span>商品小計</span><span id="sub">NT$ 0</span></div>
+      <div class="t"><span>運費</span><span id="fee">—</span></div>
+      <div class="t g"><span>總計</span><span id="tot">NT$ 0</span></div>
+      <p class="err" id="err" role="alert"></p>
+      <button class="submit" id="go" type="button">送出訂單</button>
+    </div>
+    <div id="result" class="sum hide" style="margin-top:12px">
+      <h3 style="margin-bottom:8px">訂單內容</h3>
+      <pre id="txt"></pre>
+      <button class="copy" id="cp" type="button">複製訂單</button>
+      <p class="hint" id="cpmsg">示範版尚未連線店家，正式版會直接送出。</p>
+    </div>
+  </section>
+</div>
+
+<style>
+.bar{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:10px 16px calc(10px + env(safe-area-inset-bottom));display:flex;justify-content:space-between;align-items:center;gap:12px;z-index:5}
+.bar .n{font-size:13px;color:var(--mute)}
+.bar .m{font-size:20px;font-weight:700;color:var(--red);font-variant-numeric:tabular-nums}
+.bar a{background:var(--red);color:#fff;text-decoration:none;padding:10px 18px;border-radius:8px;font-weight:700}
+</style>
+<div class="bar"><div><div class="n" id="bn">0 件商品</div><div class="m" id="bm">NT$ 0</div></div><a href="#summary" id="bgo">看訂單</a></div>
+
+<script>
+const SETS=[
+ {id:"S1",n:"福氣圓滿",p:2100,tag:"全素",l:["四喜涼菜（涼拌雲耳、上海四喜烤麩、百香蜜蓮藕、香滷杏鮑菇）","竹笙蟲草百菇湯","富貴猴頭菇荷葉飯","富貴八寶福袋（八入）","蔬食月亮蝦餅"]},
+ {id:"S2",n:"吉祥如意",p:2100,tag:"奶素",l:["豆酥鱈魚","黃金酥炸拼盤（酥炸花枝圈、迷你銀絲捲、鹹酥雞）","半肥半瘦Q魯刈包（六入）","素魚翅猴頭菇羹湯","白玉珍珠丸（八入）"]},
+ {id:"S3",n:"六福迎春",p:1700,tag:"全素",l:["闔家團圓荷葉飯（四入）","手作豆皮蔬菜捲（六入）","芋香豆鼓蒸排骨","川味麻辣臭豆腐煲","紅豆酥餅（六入）","經典養生藥膳湯"]}
+];
+const PICKS=[
+ ["1","吉祥如意佛跳牆",599,"1600g｜四至六人共享，數十種珍貴食材，白菜湯底慢火燉煮"],
+ ["2","竹笙蟲草百菇湯",599,"1400g｜竹笙、蟲草與多種菇類慢火熬煮，清潤爽口"],
+ ["3","素魚翅猴頭菇羹湯",599,"1400g｜四至六人份，筍絲、杏鮑菇，鮮香濃郁"],
+ ["4","蜜汁火腿富貴雙方",430,"六人份｜蜜汁火腿、煙燻茶鵝、黃金烤方搭配四方餅"],
+ ["5","半肥半瘦Q魯刈包",399,"六人份｜Q彈滷排、客家酸菜與花生粉"],
+ ["6","闔家團圓荷葉飯",260,"500g（四入）｜荷葉糯米飯，栗子、蓮子、香菇猴頭菇"],
+ ["7","芋香豆鼓蒸排骨",360,"430g｜芋頭蒸至綿密，吸滿豆豉鹹香"],
+ ["8","紫心芋頭福丸",299,"240g（八顆）｜客家手工芋頭丸，蒸炸皆宜"],
+ ["9","白玉珍珠丸",299,"240g（八顆）｜杏鮑菇、香菇、荸薺內餡，包裹糯米"],
+ ["10","宮保辣椒蓮藕炒雞丁",360,"380g｜乾辣椒爆炒蓮藕、杏鮑菇，九層塔提香"],
+ ["11","川味麻辣臭豆腐煲",420,"600g｜多款辣椒與中藥材熬製湯底，臭豆腐、川耳、菇類"],
+ ["12","富貴八寶福袋",295,"600g（八入）｜豆皮包裹菌菇、植物肉與毛豆，火鍋蒸煮皆宜"],
+ ["13","拌炒脆皮ㄚ捲餅",210,"200g（2入）｜煙燻烤鴨九層塔拌炒，搭配墨西哥捲餅"],
+ ["14","拌炒脆皮煙燻烤鴨",295,"240g｜煙燻工法，退冰烘烤後撒胡椒鹽或淋檸檬汁"],
+ ["15","麻油醬爆三杯猴頭菇",295,"280g｜高山竹薑、麻油與猴頭菇拌炒"],
+ ["16","手作豆皮蔬菜捲",240,"240g（六條）｜豆皮包芹菜、紅蘿蔔與筍絲，香煎或烘烤"],
+ ["17","蔬食月亮蝦餅",140,"280g｜單片裝，油煎或烤箱烤過外酥內軟"],
+ ["18","紅豆酥餅（六入）",240,"360g（六入）｜酥脆外皮包紅豆內餡"]
+];
+const ALL=[
+ ["經典佳餚",[["A01","招牌豆干",99,"220g"],["A02","原味功夫Q魯排（含手工酸菜一包）",250,"300g"],["A03","覓春千江鴨（切片）",160,"180g"],["A04","覓春千江鴨（整隻）",160,"260g"],["A05","風味香炒酸菜",140,"280g"],["A06","酥炸蝦捲",180,"230g（五條）"],["A07","蚵子酥",99,"200g"],["A08","酥炸花枝圈",99,"200g"],["A09","招牌黃金酥排（附醬料包）",220,"380g"]]],
+ ["薰心湯品",[["B1","青蔬茄香鍋",195,"750g"],["B2","芝香吉祥鍋-麻油鍋",195,"750g"],["B3","家鄉三菇鍋",195,"750g"],["B4","韓式泡菜非基改臭豆腐湯",219,"800g"],["B5","經典養生藥膳湯",219,"750g"],["B6","麻油猴頭菇湯",219,"750g"],["B7","法式蕃茄起士青蔬鍋",219,"750g","奶素"]]],
+ ["手工米食 & 微波便當",[["C1","家傳素香粽",260,"720g（四入）"],["C2","拌炒脆皮燻鴨炒飯",99,"220g"],["C3","懷舊Q魯便當-薑黃青蔬炒飯",99,"380g"],["C4","懷舊排骨便當-上海青蔬菜飯",99,"380g"],["C5","經典日式燜菇醬飯",99,"380g"],["C6","義式蕃茄起士青蔬螺旋麵",99,"420g","奶素"],["C7","法式起士鮮菇白醬筆管麵",99,"420g","奶素"],["C8","一番青蔬咖哩飯",99,"420g","奶素"],["C9","煙燻茶鵝有竹薑麻油紅麴飯",99,"350g"],["C10","紅藜米飯鮮蔬麻婆豆腐飯",99,"380g"]]],
+ ["風味手工醬料",[["D1","家傳古早味杏鮑菇醬",160,"360g（二入）"],["D2","麻婆豆腐醬",160,"400g（二入）"]]],
+ ["精選火鍋料",[["E1","黃金方塊揚",99,"260g"],["E2","經典時蔬捲",99,"260g"],["E3","香菇素貢丸",99,"260g"],["E4","什錦丸",99,"260g"],["E5","什蔬捲",99,"260g"],["E6","彩花丸",109,"260g"],["E7","素蟹若棒",109,"260g"],["E8","原味起士丸",129,"260g","奶素"],["E9","芥末起士丸",129,"260g","奶素"],["E10","歡喜摃丸",129,"300g"],["E11","綜合丸子（什錦丸/香菇羹/雪于丸）",149,"300g"],["E12","猴頭菇大貢丸",199,"500g"]]],
+ ["精選食材",[["F1","非基改煙燻豆包絲",109,"150g"],["F2","非基改煙燻百頁豆腐",95,"370g（二條裝）"],["F3","非基改炸豆包",85,"240g"],["F4","素排骨",119,"200g"],["F5","原味烤麩",119,"300g"]]],
+ ["開懷拌嘴兒",[["G1","黑胡椒素香厚片",150,"180g"],["G2","碳烤紅燒素香薄片",150,"150g"],["G3","海苔素香鬆",130,"260g"],["G4","冰心綠豆糕（八入）",250,"190g（八入）"]]]
+];
+const items={}, qty={};
+const $=id=>document.getElementById(id);
+function card(it){
+  items[it.id]=it;qty[it.id]=0;
+  const d=document.createElement("div");d.className="item"+(it.set?" set":"");d.id="c-"+it.id;
+  const tag=it.tag||"全素";
+  d.innerHTML=`<div class="top"><h3>${it.n}</h3><span class="price">NT$ ${it.p.toLocaleString()}</span></div>
+  <div class="tags"><span class="tag${tag==="奶素"?" milk":""}">${tag}</span></div>
+  ${it.l?`<ol>${it.l.map(x=>`<li>${x}</li>`).join("")}</ol>`:`<p class="desc">${it.d||""}</p>`}
+  <div class="qty"><button type="button" aria-label="減少 ${it.n}" data-id="${it.id}" data-d="-1">−</button><output id="q-${it.id}">0</output><button type="button" aria-label="增加 ${it.n}" data-id="${it.id}" data-d="1">＋</button></div>`;
+  return d;
+}
+SETS.forEach(s=>{s.set=1;$("g-sets").append(card(s))});
+PICKS.forEach(([i,n,p,d])=>$("g-picks").append(card({id:"P"+i,n,p,d})));
+ALL.forEach(([cat,arr])=>{
+  const h=document.createElement("div");h.className="sub";h.textContent=cat;
+  const g=document.createElement("div");g.className="grid";
+  arr.forEach(([id,n,p,d,tag])=>g.append(card({id,n,p,d,tag})));
+  $("g-all").append(h,g);
+});
+document.addEventListener("click",e=>{
+  const b=e.target.closest("button[data-id]");if(!b)return;
+  const id=b.dataset.id;qty[id]=Math.max(0,Math.min(99,qty[id]+Number(b.dataset.d)));
+  $("q-"+id).textContent=qty[id];$("c-"+id).classList.toggle("on",qty[id]>0);calc();
+});
+const ship=()=>document.querySelector('input[name=ship]:checked').value;
+const money=n=>"NT$ "+n.toLocaleString();
+function calc(){
+  const sel=Object.keys(qty).filter(k=>qty[k]>0);
+  const sub=sel.reduce((a,k)=>a+qty[k]*items[k].p,0);
+  const cnt=sel.reduce((a,k)=>a+qty[k],0);
+  const home=ship()==="快遞宅配";
+  const fee=home&&sub>0&&sub<=1800?225:0;
+  $("lines").innerHTML=sel.length?sel.map(k=>`<li><span>${items[k].n} × ${qty[k]}</span><span>${money(items[k].p*qty[k])}</span></li>`).join(""):'<li style="color:var(--mute)">還沒有選擇商品</li>';
+  $("sub").textContent=money(sub);
+  $("fee").textContent=!home?"免運費（此取貨方式）":sub===0?"—":fee?money(fee)+"（再買 "+money(1801-sub)+" 免運）":"免運費";
+  $("tot").textContent=money(sub+fee);
+  $("bn").textContent=cnt+" 件商品";$("bm").textContent=money(sub+fee);
+  return {sel,sub,fee,total:sub+fee};
+}
+function view(){
+  const s=ship();
+  $("home").classList.toggle("hide",s!=="快遞宅配");
+  $("store").classList.toggle("hide",s!=="7-11 冷凍交貨便");
+  $("wantdate").classList.toggle("hide",s!=="快遞宅配");
+  $("shiphint").classList.toggle("hide",s!=="快遞宅配");
+  calc();
+}
+document.querySelectorAll("input[name=ship]").forEach(r=>r.addEventListener("change",view));
+$("same").addEventListener("change",()=>$("recvf").classList.toggle("hide",$("same").checked));
+$("recvf").classList.add("hide");
+$("go").addEventListener("click",()=>{
+  const r=calc(),s=ship(),v=id=>$(id).value.trim(),same=$("same").checked;
+  let e="";
+  if(!r.sel.length)e="請先選擇商品。";
+  else if(!v("name")||!v("phone"))e="請填寫訂購人姓名與電話。";
+  else if(!same&&(!v("rname")||!v("rphone")))e="請填寫收件人姓名與電話，或勾選「同訂購人」。";
+  else if(s==="快遞宅配"&&(!v("zip")||!v("addr")))e="請填寫宅配郵遞區號與地址。";
+  else if(s==="7-11 冷凍交貨便"&&(!v("s1n")||!v("s1i")))e="請填寫 7-11 門市店名與店號。";
+  $("err").textContent=e;if(e)return;
+  const L=["【歡喜心集 2027 年菜訂單】","取貨方式："+s,"",
+   "訂購人："+v("name")+"　電話："+v("phone")+(v("email")?"　Email："+v("email"):""),
+   "收件人："+(same?"同訂購人":v("rname")+"　電話："+v("rphone"))];
+  if(s==="快遞宅配"){L.push("地址："+v("zip")+" "+v("addr"));if(v("rdate"))L.push("希望到貨日期："+v("rdate")+"（僅供參考）")}
+  if(s==="7-11 冷凍交貨便"){L.push("門市①："+v("s1n")+"（"+v("s1i")+"）");if(v("s2n"))L.push("備選門市②："+v("s2n")+"（"+v("s2i")+"）")}
+  L.push("","訂購商品：");r.sel.forEach(k=>L.push("・"+items[k].n+" × "+qty[k]+"　"+money(items[k].p*qty[k])));
+  L.push("","商品小計："+money(r.sub),"運費："+money(r.fee),"總計："+money(r.total));
+  if(v("note"))L.push("","備註："+v("note"));
+  $("txt").textContent=L.join("\n");$("result").classList.remove("hide");$("result").scrollIntoView({behavior:"smooth"});
+});
+$("cp").addEventListener("click",async()=>{
+  try{await navigator.clipboard.writeText($("txt").textContent);$("cpmsg").textContent="已複製。"}
+  catch(_){const r=document.createRange();r.selectNodeContents($("txt"));const s=getSelection();s.removeAllRanges();s.addRange(r);$("cpmsg").textContent="請長按或按 Ctrl+C 複製已選取的文字。"}
+});
+view();
+</script>
+</body>
+</html>
