@@ -1,12 +1,39 @@
 const { checkPassword, makeToken, setCookie } = require('../../lib/auth');
+const { getPool } = require('../../lib/db');
+
+const MAX_PER_IP = 5;       // 同一來源 15 分鐘內錯 5 次就鎖
+const MAX_GLOBAL = 30;      // 全站 15 分鐘內錯 30 次就全部暫停（防分散攻擊）
+const WINDOW = "interval '15 minutes'";
+
+function clientIp(req) {
+  const h = req.headers || {};
+  const xf = String(h['x-forwarded-for'] || '').split(',')[0].trim();
+  return (h['x-real-ip'] || xf || 'unknown').slice(0, 64);
+}
 
 module.exports = async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
+  const ip = clientIp(req);
+  const db = getPool();
+
+  // 只計算該來源「最後一次成功登入之後」的失敗次數
+  const c = await db.query(
+    `select
+       (select count(*) from nianchai.login_attempts a
+         where a.ip = $1 and not a.ok and a.at > now() - ${WINDOW}
+           and a.at > coalesce((select max(at) from nianchai.login_attempts where ip = $1 and ok), '-infinity'))::int as by_ip,
+       (select count(*) from nianchai.login_attempts where not ok and at > now() - ${WINDOW})::int as all_fail`,
+    [ip]);
+  if (c.rows[0].by_ip >= MAX_PER_IP || c.rows[0].all_fail >= MAX_GLOBAL) {
+    return res.status(429).json({ error: '密碼錯誤次數過多，請 15 分鐘後再試。' });
+  }
+
   const pw = req.body && typeof req.body.password === 'string' ? req.body.password : '';
-  // 固定延遲，拖慢暴力嘗試
-  await new Promise(r => setTimeout(r, 800));
-  if (!checkPassword(pw)) return res.status(401).json({ error: '密碼不正確' });
+  await new Promise(r => setTimeout(r, 800)); // 固定延遲，拖慢暴力嘗試
+  const ok = checkPassword(pw);
+  await db.query('insert into nianchai.login_attempts (ip, ok) values ($1, $2)', [ip, ok]);
+  if (!ok) return res.status(401).json({ error: '密碼不正確' });
   setCookie(res, makeToken());
   res.status(200).json({ ok: true });
 };

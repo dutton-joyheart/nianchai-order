@@ -52,8 +52,20 @@ const body = (o = {}) => ({ d: 'd03', ship: '快遞宅配', name: '王', phone: 
 
   // 後台 API 未登入一律 401
   for (const f of ['data']) { r = mkRes(); await require('../api/admin/' + f)({ headers: {}, query: {} }, r); assert.strictEqual(r.code, 401); }
-  r = mkRes(); await require('../api/admin/login')({ method: 'POST', body: { password: 'wrong' } }, r); assert.strictEqual(r.code, 401);
-  r = mkRes(); await require('../api/admin/login')({ method: 'POST', body: { password: 'x'.repeat(20) } }, r); assert.strictEqual(r.code, 200); assert.ok(/HttpOnly/.test(r.headers['Set-Cookie']));
+  // 登入：以假 DB 控制失敗次數
+  let fails = 0; const logged = [];
+  require.cache[dbPath].exports = { getPool: () => ({ query: async (sql, p) => {
+    if (/by_ip/.test(sql)) return { rows: [{ by_ip: fails, all_fail: fails }] };
+    if (/insert into nianchai.login_attempts/.test(sql)) { logged.push(p); if (!p[1]) fails++; return { rows: [] }; }
+    return { rows: [] }; } }) };
+  delete require.cache[require.resolve('../api/admin/login')];
+  const login = require('../api/admin/login');
+  const H = { 'x-real-ip': '1.2.3.4' };
+  r = mkRes(); await login({ method: 'POST', headers: H, body: { password: 'wrong' } }, r); assert.strictEqual(r.code, 401);
+  r = mkRes(); await login({ method: 'POST', headers: H, body: { password: 'x'.repeat(20) } }, r); assert.strictEqual(r.code, 200); assert.ok(/HttpOnly/.test(r.headers['Set-Cookie']));
+  fails = 5;
+  r = mkRes(); await login({ method: 'POST', headers: H, body: { password: 'x'.repeat(20) } }, r); assert.strictEqual(r.code, 429, '錯 5 次後連正確密碼也要擋');
+  assert.strictEqual(logged[0][0], '1.2.3.4');
   console.log('ok - 後台驗證');
 })().catch(e => { console.error('FAIL', e); process.exit(1); });
 

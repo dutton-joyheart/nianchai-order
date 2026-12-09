@@ -178,7 +178,7 @@ $("lf").addEventListener("submit",async e=>{
   e.preventDefault();$("le").textContent="";$("lb").disabled=true;
   try{
     const r=await fetch("/api/admin/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({password:$("pw").value})});
-    if(!r.ok){$("le").textContent=r.status===401?"密碼不正確":"登入失敗，請稍後再試";return}
+    if(!r.ok){const j=await r.json().catch(()=>({}));$("le").textContent=j.error||"登入失敗，請稍後再試";return}
     $("pw").value="";show(true);await load();
   }catch(_){$("le").textContent="網路連線失敗"}
   finally{$("lb").disabled=false}
