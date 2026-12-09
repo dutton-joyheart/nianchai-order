@@ -7,7 +7,6 @@
     "catalog": "node scripts/extract-catalog.js",
     "test": "node scripts/test.js && node scripts/test-handlers.js"
   },
-  "engines": { "node": "20.x" },
   "dependencies": {
     "exceljs": "^4.4.0",
     "pg": "^8.13.0"
