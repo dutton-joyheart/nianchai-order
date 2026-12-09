@@ -35,6 +35,9 @@ tr.det td{background:rgba(184,137,43,.06)}
 .det .kv span{color:var(--mute)}
 .tag{display:inline-block;font-size:12px;padding:0 8px;border-radius:99px;border:1px solid var(--gold);color:var(--gold)}
 .err{color:var(--red);font-size:14px;margin:8px 0 0}
+.del{margin-top:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+button.warn{background:transparent;color:var(--red);border-color:var(--red);font-size:14px;padding:6px 12px}
+button.warn.armed{background:var(--red);color:#fff}
 .muted{color:var(--mute);font-size:13px}
 #login{max-width:360px;margin:60px auto}
 </style>
@@ -105,7 +108,8 @@ async function load(){
   const j=await r.json();
   if(!fdInit){
     $("fd").innerHTML='<option value="">全部經銷商</option><option value="direct">直接下單</option>'+
-      j.byDistributor.filter(x=>x.code).map(x=>`<option value="${esc(x.code)}">${esc(x.code)}</option>`).join("");
+      j.byDistributor.filter(x=>x.code).map(x=>`<option value="${esc(x.code)}">${esc(x.code)}</option>`).join("")+
+      '<option value="deleted">已刪除的訂單</option>';
     fdInit=true;
   }
   const tot=j.byDistributor.reduce((a,x)=>({o:a.o+x.orders,m:a.m+x.amount}),{o:0,m:0});
@@ -138,8 +142,30 @@ $("ot").addEventListener("click",e=>{
     ${o.want_date?`<div><span>希望到貨日</span> ${esc(o.want_date)}</div>`:""}
     ${o.note?`<div><span>備註</span> ${esc(o.note)}</div>`:""}</div>
     <ul>${o.items.map(i=>`<li>${esc(i.name)} × ${i.qty}　${money(i.line)}</li>`).join("")}</ul>
-    <div style="margin-top:6px">商品小計 ${money(o.subtotal)}　運費 ${money(o.shipping_fee)}　<b>總計 ${money(o.total)}</b></div></td>`;
+    <div style="margin-top:6px">商品小計 ${money(o.subtotal)}　運費 ${money(o.shipping_fee)}　<b>總計 ${money(o.total)}</b></div>
+    <div class="del">${o.deleted_at
+      ?`<span class="muted">已於 ${twFull(o.deleted_at)} 刪除</span><button type="button" class="warn" data-act="restore" data-id="${o.id}">復原此訂單</button>`
+      :`<button type="button" class="warn" data-act="delete" data-id="${o.id}">刪除此訂單</button>`}<span class="muted" data-msg></span></div></td>`;
   tr.after(d);
+});
+
+// 刪除需按兩次確認；復原按一次
+$("ot").addEventListener("click",async e=>{
+  const b=e.target.closest("button[data-act]");if(!b)return;
+  e.stopPropagation();
+  const msg=b.parentElement.querySelector("[data-msg]");
+  if(b.dataset.act==="delete"&&!b.classList.contains("armed")){
+    b.classList.add("armed");b.textContent="確定刪除？再按一次";msg.textContent="（刪除後可在「已刪除的訂單」復原）";
+    setTimeout(()=>{if(b.isConnected&&b.classList.contains("armed")){b.classList.remove("armed");b.textContent="刪除此訂單";msg.textContent=""}},5000);
+    return;
+  }
+  b.disabled=true;
+  try{
+    const r=await api("/api/admin/delete",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:Number(b.dataset.id),restore:b.dataset.act==="restore"})});
+    const j=await r.json().catch(()=>({}));
+    if(!r.ok){msg.textContent=j.error||"操作失敗";b.disabled=false;return}
+    await load();
+  }catch(_){b.disabled=false}
 });
 
 $("fs").onclick=()=>load().catch(()=>{});

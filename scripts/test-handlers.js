@@ -56,3 +56,4 @@ const body = (o = {}) => ({ d: 'd03', ship: '快遞宅配', name: '王', phone: 
   r = mkRes(); await require('../api/admin/login')({ method: 'POST', body: { password: 'x'.repeat(20) } }, r); assert.strictEqual(r.code, 200); assert.ok(/HttpOnly/.test(r.headers['Set-Cookie']));
   console.log('ok - 後台驗證');
 })().catch(e => { console.error('FAIL', e); process.exit(1); });
+

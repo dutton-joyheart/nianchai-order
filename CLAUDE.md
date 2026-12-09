@@ -15,9 +15,11 @@
 - 經銷商：網址 `?d=d01`～`d10`；無效或停用的代碼歸「直接下單」（distributor_id 為空）。新增經銷商＝在 `nianchai.distributors` 新增一筆（代碼格式 `d` + 2~3 位數字）。只用代碼，不存名稱。
 - 運費：宅配單筆 ≤1800 收 225，>1800 免運；自取免運；**7-11 冷凍交貨便運費待曉韻確認，目前當作免運**（`lib/order.js` 的 `shippingFee`）。
 - 後台 `/admin.html`：單一共用密碼登入（HttpOnly cookie，12 小時）；訂單列表、依經銷商篩選、關鍵字搜尋、各經銷商統計、商品彙總、匯出 Excel（4 個工作表）。
+- 刪除訂單為「標記刪除」（`orders.deleted_at`），按兩次確認；已刪除的訂單不進列表、統計、匯出，可在篩選「已刪除的訂單」中復原。`nianchai_app` 只有 `deleted_at` 欄位的 UPDATE 權限，沒有 DELETE 權限。
+- 資料庫連線：`lib/db.js` 會在 aws-0 / aws-1 兩個 pooler 主機間自動改試（實際可用的是另一個，不是環境變數裡寫的 aws-1）。
 
 ## 測試
-`npm test`（單元）、`node scripts/test-handlers.js`（API 與 Excel，使用假資料庫）。
+`npm test`（單元、API、Excel、刪除，全部使用假資料庫）。
 
 ## 待確認（曉韻）
 - 7-11 冷凍交貨便運費。
