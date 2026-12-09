@@ -12,11 +12,12 @@ t('伺服器價格為準，忽略前端傳來的價格', () => {
   const b = base(); b.items = [{ id: 'A01', qty: 2, price: 1, name: 'hack' }];
   const { value } = validate(b); assert.strictEqual(value.subtotal, 198); assert.strictEqual(value.items[0].name, '招牌豆干');
 });
-t('宅配 1800 以下收 225，超過免運', () => {
+t('宅配與 7-11：1800 以下收 225，超過免運；自取免運', () => {
   assert.strictEqual(shippingFee('快遞宅配', 1800), 225);
   assert.strictEqual(shippingFee('快遞宅配', 1801), 0);
+  assert.strictEqual(shippingFee('7-11 冷凍交貨便', 1800), 225);
+  assert.strictEqual(shippingFee('7-11 冷凍交貨便', 1801), 0);
   assert.strictEqual(shippingFee('自取', 100), 0);
-  assert.strictEqual(shippingFee('7-11 冷凍交貨便', 100), 0);
 });
 t('S1 2100 免運、S3 1700 收運費', () => {
   assert.strictEqual(validate(base()).value.total, 2100);

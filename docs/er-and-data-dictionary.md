@@ -92,7 +92,7 @@ erDiagram
 | store2_name, store2_no | text | 7-11 備選門市②店名、店號 |
 | note | text | 備註 |
 | subtotal | integer | 商品小計（伺服器依價目表重算，不採用前端數字） |
-| shipping_fee | integer | 運費（宅配且小計 ≤ 1800 收 225，其餘 0；7-11 運費待曉韻確認） |
+| shipping_fee | integer | 運費（宅配或 7-11 冷凍交貨便，小計 ≤ 1800 收 225；超過 1800 或自取為 0） |
 | total | integer | 總計 |
 | created_at | timestamptz | 下單時間 |
 | deleted_at | timestamptz | 後台刪除的時間；空值 = 有效訂單。已刪除的訂單不進列表、統計、匯出，可復原（設回空值）。不做實體刪除 |

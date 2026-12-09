@@ -91,6 +91,7 @@ section>h2{font-size:22px;margin-bottom:12px;padding-bottom:6px;border-bottom:2p
         <label><input type="radio" name="ship" value="自取（711 星都心門市門口）">自取（711 星都心門市門口）</label>
       </div>
       <p class="hint" id="shiphint">新竹物流冷凍宅配，限台灣地區。單筆超過 1800 元（含折扣後）免運費，未達收 225 元運費。春節物流尖峰，無法指定配送日期與時段，也無法保證隔日到貨。</p>
+      <p class="hint hide" id="shiphint711">7-11 冷凍交貨便：單筆超過 1800 元（含折扣後）免運費，未達收 225 元運費。</p>
     </fieldset>
     <fieldset><legend>訂購人</legend>
       <div class="row">
@@ -230,7 +231,7 @@ function calc(){
   const sel=Object.keys(qty).filter(k=>qty[k]>0);
   const sub=sel.reduce((a,k)=>a+qty[k]*items[k].p,0);
   const cnt=sel.reduce((a,k)=>a+qty[k],0);
-  const home=ship()==="快遞宅配";
+  const home=ship()!=="自取（711 星都心門市門口）";
   const fee=home&&sub>0&&sub<=1800?225:0;
   $("lines").innerHTML=sel.length?sel.map(k=>`<li><span>${items[k].n} × ${qty[k]}</span><span>${money(items[k].p*qty[k])}</span></li>`).join(""):'<li style="color:var(--mute)">還沒有選擇商品</li>';
   $("sub").textContent=money(sub);
@@ -245,6 +246,7 @@ function view(){
   $("store").classList.toggle("hide",s!=="7-11 冷凍交貨便");
   $("wantdate").classList.toggle("hide",s!=="快遞宅配");
   $("shiphint").classList.toggle("hide",s!=="快遞宅配");
+  $("shiphint711").classList.toggle("hide",s!=="7-11 冷凍交貨便");
   calc();
 }
 document.querySelectorAll("input[name=ship]").forEach(r=>r.addEventListener("change",view));
