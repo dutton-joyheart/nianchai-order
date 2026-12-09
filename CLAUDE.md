@@ -4,7 +4,7 @@
 
 ## 硬性規則
 - **不得動 ERP 資料庫**（Dutton Digitalization Project）。本案資料在 Supabase 專案 happy-lamrim（ref: yebpcfgszyonmzjcqhpq）的獨立 schema `nianchai`，**不得放進 `public`**，也不得碰課程網站的任何表。
-- 資料庫 schema 若有修改，必須同步更新專案文件 `claude/nianchai-er-and-data-dictionary.md`（ER Diagram + Data Dictionary）。
+- 資料庫 schema 若有修改，必須同步更新 ER Diagram + Data Dictionary，兩份都要改：本 repo 的 `docs/er-and-data-dictionary.md`，以及 Claude 專案文件 `claude/nianchai-er-and-data-dictionary.md`。
 - 專案結束時：先在後台匯出 Excel 存檔 → `DROP SCHEMA nianchai CASCADE; DROP ROLE nianchai_app;` → 刪除 Vercel 專案。
 
 ## 架構
