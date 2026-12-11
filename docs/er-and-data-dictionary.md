@@ -6,6 +6,7 @@
 
 ## 變更紀錄
 - 2026-12-09：建立 distributors、orders、order_items；預建 d01～d10。
+- 2026-12-11：新增經銷商 d11～d15（資料新增，schema 未變）。
 - 2026-12-10：orders 新增 `deleted_at`（標記刪除）；`nianchai_app` 新增 `deleted_at` 欄位的 UPDATE 權限。
 - 2026-12-10：新增 login_attempts（後台登入嘗試紀錄，防暴力猜密碼）。
 - 2026-12-11：distributors 新增 `name`（經銷商實際名稱，僅後台與 Excel 顯示）。
@@ -20,7 +21,7 @@ erDiagram
 
   distributors {
     smallint id PK
-    text code UK "d01~d10"
+    text code UK "d01~d15"
     boolean is_active
     timestamptz created_at
     text name "nullable，實際名稱"
@@ -81,7 +82,7 @@ erDiagram
 | 欄位 | 型別 | 說明 |
 |---|---|---|
 | id | smallint PK | 自動編號 |
-| code | text UNIQUE | 經銷商代碼，格式 `d` + 2~3 位數字（d01~d10），用於專屬網址 `?d=代碼` |
+| code | text UNIQUE | 經銷商代碼，格式 `d` + 2~3 位數字（目前 d01~d15），用於專屬網址 `?d=代碼` |
 | name | text | 經銷商實際名稱（最多 50 字，可空白）；曉韻在後台填寫，只在後台與 Excel 顯示，客戶看不到 |
 | is_active | boolean | 是否啟用；停用後該代碼的訂單歸「直接下單」 |
 | created_at | timestamptz | 建立時間 |

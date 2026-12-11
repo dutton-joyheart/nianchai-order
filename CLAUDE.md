@@ -12,7 +12,7 @@
 - 瀏覽器不直接連 Supabase。所有讀寫經 `api/*`，以專用角色 `nianchai_app`（只能 SELECT distributors、SELECT/INSERT orders 與 order_items）連線。
 - 環境變數（只放 Vercel，不進 git）：`DATABASE_URL`（nianchai_app 的連線字串，走 pooler）、`ADMIN_PASSWORD`（≥8 字元，曉韻後台密碼）、`SESSION_SECRET`（≥32 字元）。
 - 價目表：前台 `public/index.html` 內的 SETS/PICKS/ALL 是來源；`npm run catalog` 產生 `lib/catalog.json`，伺服器以它重算金額，不採信前端價格。**改價格/商品後必須重跑 `npm run catalog`。**
-- 經銷商：網址 `?d=d01`～`d10`；無效或停用的代碼歸「直接下單」（distributor_id 為空）。新增經銷商＝在 `nianchai.distributors` 新增一筆（代碼格式 `d` + 2~3 位數字）。經銷商實際名稱由曉韻在後台「經銷商名稱」區塊填寫（`distributors.name`），只在後台與 Excel 顯示，訂購頁不顯示。
+- 經銷商：網址 `?d=d01`～`d15`；無效或停用的代碼歸「直接下單」（distributor_id 為空）。新增經銷商＝在 `nianchai.distributors` 新增一筆（代碼格式 `d` + 2~3 位數字）。經銷商實際名稱由曉韻在後台「經銷商名稱」區塊填寫（`distributors.name`），只在後台與 Excel 顯示，訂購頁不顯示。
 - 運費：宅配與 7-11 冷凍交貨便，單筆 ≤1800 收 225，>1800 免運；自取免運（`lib/order.js` 的 `shippingFee`，前台 `calc()` 同步）。
 - 後台 `/admin.html`：單一共用密碼登入（HttpOnly cookie，12 小時）；訂單列表、依經銷商篩選、關鍵字搜尋、各經銷商統計、商品彙總、匯出 Excel（4 個工作表）。
 - 後台登入防暴力猜測：同一來源 15 分鐘內錯 5 次即鎖（以最後一次成功登入後起算），全站 15 分鐘內錯 30 次全部暫停；紀錄在 `nianchai.login_attempts`。
