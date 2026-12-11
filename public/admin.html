@@ -11,39 +11,60 @@
 @media (prefers-color-scheme:dark){:root{--bg:#1d1715;--card:#2a211e;--ink:#f3e9e1;--mute:#b3a49b;--red:#e0574d;--gold:#d9a84a;--line:#43362f;--ok:#7bc58f;color-scheme:dark}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);line-height:1.55}
-header{background:var(--red);color:#fff;padding:14px 16px;display:flex;justify-content:space-between;align-items:center;gap:12px}
+header{background:var(--red);color:#fff;padding:12px 16px;position:sticky;top:0;z-index:5}
+.hbar{max-width:1100px;margin:0 auto;display:flex;justify-content:space-between;align-items:center;gap:12px}
 header h1{margin:0;font-size:18px}
+nav.tabs{max-width:1100px;margin:10px auto 0;display:flex;gap:4px}
+nav.tabs button{background:transparent;border:0;border-radius:8px 8px 0 0;color:#fff;opacity:.8;padding:8px 18px;font-size:15px}
+nav.tabs button[aria-selected=true]{background:var(--bg);color:var(--red);opacity:1;font-weight:700}
 .wrap{max-width:1100px;margin:0 auto;padding:16px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:14px}
 h2{font-size:16px;margin:0 0 10px}
-input,select,button{font:inherit;font-size:15px;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+input,select,button,textarea{font:inherit;font-size:15px;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+textarea{width:100%}
 button{cursor:pointer;background:var(--red);color:#fff;border-color:var(--red)}
 button.ghost{background:transparent;color:var(--red)}
+button.small{font-size:13px;padding:4px 10px}
 button:disabled{opacity:.6;cursor:default}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .hide{display:none!important}
 table{width:100%;border-collapse:collapse;font-size:14px}
-th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
 th{color:var(--mute);font-weight:500;white-space:nowrap}
 td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+tr.sum th{color:var(--ink);font-weight:700;border-top:2px solid var(--line)}
 .scroll{overflow-x:auto}
 tr.o{cursor:pointer}
 tr.o:hover{background:rgba(184,137,43,.08)}
-tr.det td{background:rgba(184,137,43,.06)}
+tr.det td{background:rgba(184,137,43,.06);vertical-align:top}
 .det ul{margin:0;padding-left:18px}
 .det .kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 16px;margin-bottom:8px}
 .det .kv span{color:var(--mute)}
-.tag{display:inline-block;font-size:12px;padding:0 8px;border-radius:99px;border:1px solid var(--gold);color:var(--gold)}
+.tag{display:inline-block;font-size:12px;padding:0 8px;border-radius:99px;border:1px solid var(--gold);color:var(--gold);white-space:nowrap}
+.tag.own{border-color:var(--red);color:var(--red)}
 .err{color:var(--red);font-size:14px;margin:8px 0 0}
 .del{margin-top:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 button.warn{background:transparent;color:var(--red);border-color:var(--red);font-size:14px;padding:6px 12px}
 button.warn.armed{background:var(--red);color:#fff}
 .muted{color:var(--mute);font-size:13px}
+.pv{border:1px solid var(--line);border-left:4px solid var(--gold);border-radius:8px;padding:10px 12px;font-size:14px;background:var(--bg)}
+.kpi{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.kpi div{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 16px;min-width:160px}
+.kpi b{display:block;font-size:22px;color:var(--red);font-variant-numeric:tabular-nums}
 #login{max-width:360px;margin:60px auto}
+tr.editing td{background:rgba(179,38,30,.05)}
+td.ed{padding:10px 8px 14px}
 </style>
 </head>
 <body>
-<header><h1>歡喜心集 年菜訂單後台</h1><button id="out" class="ghost hide" style="color:#fff;border-color:#fff">登出</button></header>
+<header>
+  <div class="hbar"><h1>歡喜心集 年菜訂單後台</h1><button id="out" class="ghost hide" style="color:#fff;border-color:#fff">登出</button></div>
+  <nav class="tabs hide" id="tabs" role="tablist">
+    <button role="tab" data-tab="orders" aria-selected="true">訂單</button>
+    <button role="tab" data-tab="report" aria-selected="false">報表</button>
+    <button role="tab" data-tab="dist" aria-selected="false">經銷商設定</button>
+  </nav>
+</header>
 <div class="wrap">
 
 <div id="login" class="card">
@@ -55,12 +76,8 @@ button.warn.armed{background:var(--red);color:#fff}
   </form>
 </div>
 
-<div id="app" class="hide">
-  <div class="card">
-    <h2>各經銷商統計</h2>
-    <div class="scroll"><table id="bd"></table></div>
-  </div>
-
+<!-- ① 訂單 -->
+<section id="p-orders" class="hide" role="tabpanel">
   <div class="card">
     <div class="row">
       <select id="fd" aria-label="經銷商"></select>
@@ -70,40 +87,43 @@ button.warn.armed{background:var(--red);color:#fff}
     </div>
     <p class="muted" id="cnt" style="margin:8px 0 0"></p>
   </div>
-
-  <div class="card" id="dcard">
-    <h2>經銷商名稱 <span class="muted">（只在後台與 Excel 顯示，客戶看不到）</span></h2>
-    <div class="scroll"><table id="dt"></table></div>
-    <div class="row" style="margin-top:8px"><button type="button" id="dsave">儲存名稱</button><span class="muted" id="dmsg"></span></div>
-  </div>
-
-  <div class="card" id="ncard">
-    <h2>頁面上方說明文字</h2>
-    <p class="muted" style="margin:0 0 8px">可換行；用 **兩個星號** 包住的字會顯示成紅色粗體。經銷商沒有另外設定時，顯示預設說明。</p>
-    <div class="row" style="margin-bottom:8px">
-      <select id="nt" aria-label="要編輯的說明"></select>
-      <span class="muted" id="nst"></span>
-    </div>
-    <textarea id="nx" rows="4" maxlength="1000" style="width:100%;font:inherit;font-size:15px;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)"></textarea>
-    <div class="row" style="margin-top:8px">
-      <button type="button" id="nsave">儲存</button>
-      <button type="button" class="ghost" id="nreset">改回使用預設</button>
-      <span class="muted" id="nmsg"></span>
-    </div>
-    <p class="muted" style="margin:10px 0 4px">預覽：</p>
-    <div id="npv" style="border:1px solid var(--line);border-left:4px solid var(--gold);border-radius:8px;padding:10px 12px;font-size:14px;background:var(--bg)"></div>
-  </div>
-
   <div class="card">
-    <h2>訂單</h2>
     <div class="scroll"><table id="ot"></table></div>
   </div>
+</section>
 
+<!-- ② 報表 -->
+<section id="p-report" class="hide" role="tabpanel">
+  <div class="kpi" id="kpi"></div>
   <div class="card">
-    <h2>商品彙總 <span class="muted">（依上方篩選條件）</span></h2>
+    <h2>各經銷商統計 <span class="muted">（不含已刪除的訂單）</span></h2>
+    <div class="scroll"><table id="bd"></table></div>
+  </div>
+  <div class="card">
+    <div class="row" style="justify-content:space-between;margin-bottom:8px">
+      <h2 style="margin:0">商品彙總</h2>
+      <div class="row"><select id="rd" aria-label="商品彙總的經銷商"></select><button id="rx" type="button" class="ghost">匯出 Excel</button></div>
+    </div>
     <div class="scroll"><table id="it"></table></div>
   </div>
-</div>
+</section>
+
+<!-- ③ 經銷商設定 -->
+<section id="p-dist" class="hide" role="tabpanel">
+  <div class="card">
+    <h2>預設說明 <span class="muted">（訂購頁上方的文字；無代碼網址與沒有自訂說明的經銷商都顯示這則）</span></h2>
+    <textarea id="dfx" rows="3" maxlength="1000"></textarea>
+    <div class="row" style="margin-top:8px"><button type="button" id="dfsave">儲存預設說明</button><span class="muted" id="dfmsg"></span></div>
+    <p class="muted" style="margin:10px 0 4px">預覽：</p>
+    <div class="pv" id="dfpv"></div>
+    <p class="muted" style="margin:8px 0 0">格式：可換行；用 **兩個星號** 包住的字會顯示成紅色粗體。</p>
+  </div>
+  <div class="card">
+    <h2>經銷商 <span class="muted">（名稱只在後台與 Excel 顯示，客戶看不到）</span></h2>
+    <div class="scroll"><table id="dt"></table></div>
+    <div class="row" style="margin-top:10px"><button type="button" id="dsave">儲存名稱</button><span class="muted" id="dmsg"></span></div>
+  </div>
+</section>
 </div>
 
 <script>
@@ -112,47 +132,77 @@ const money=n=>"NT$ "+Number(n).toLocaleString();
 let NM={};
 const lab=c=>c?(NM[c]?c+" "+NM[c]:c):"直接下單";
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmtNotice=t=>esc(t).replace(/\*\*(.+?)\*\*/g,'<b style="color:var(--red)">$1</b>').replace(/\n/g,"<br>");
 const tw=d=>new Date(d).toLocaleString("zh-TW",{timeZone:"Asia/Taipei",hour12:false,month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit"});
 const twFull=d=>new Date(d).toLocaleString("zh-TW",{timeZone:"Asia/Taipei",hour12:false});
-let fdInit=false;
+const post=(p,b)=>api(p,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b)});
 
 async function api(path,opt){
   const r=await fetch(path,opt);
   if(r.status===401){show(false);throw new Error("auth")}
   return r;
 }
-function show(on){
-  $("login").classList.toggle("hide",on);$("app").classList.toggle("hide",!on);$("out").classList.toggle("hide",!on);
-}
-function qs(){return new URLSearchParams({d:$("fd").value,q:$("fq").value.trim()}).toString()}
 
-async function load(){
-  const r=await api("/api/admin/data?"+qs());
+// ── 分頁 ──
+const TABS=["orders","report","dist"];
+let cur=null,loaded={};
+function show(on){
+  $("login").classList.toggle("hide",on);$("out").classList.toggle("hide",!on);$("tabs").classList.toggle("hide",!on);
+  if(!on){TABS.forEach(t=>$("p-"+t).classList.add("hide"));cur=null;loaded={};return}
+  go((location.hash||"").slice(1));
+}
+function go(t){
+  if(!TABS.includes(t))t="orders";
+  cur=t;
+  TABS.forEach(x=>{$("p-"+x).classList.toggle("hide",x!==t);document.querySelector(`[data-tab=${x}]`).setAttribute("aria-selected",x===t)});
+  if(location.hash!=="#"+t)history.replaceState(null,"","#"+t);
+  // 每次切到報表都重抓，數字才會是最新的；其他頁第一次進來才抓
+  if(t==="report")rLoad().catch(()=>{});
+  else if(!loaded[t]){loaded[t]=1;(t==="orders"?oLoad:dLoad)().catch(()=>{})}
+}
+$("tabs").addEventListener("click",e=>{const b=e.target.closest("[data-tab]");if(b)go(b.dataset.tab)});
+window.addEventListener("hashchange",()=>{if(cur)go(location.hash.slice(1))});
+
+// 經銷商選單（共用）
+function distOptions(byD,extra){
+  return '<option value="">全部經銷商</option><option value="direct">直接下單</option>'+
+    byD.filter(x=>x.code).map(x=>`<option value="${esc(x.code)}">${esc(lab(x.code))}</option>`).join("")+(extra||"");
+}
+function setNames(byD){NM=Object.fromEntries(byD.filter(x=>x.code).map(x=>[x.code,x.name||""]))}
+function fillSelect(el,html){const k=el.value;el.innerHTML=html;if(k&&[...el.options].some(o=>o.value===k))el.value=k}
+
+// ── ① 訂單 ──
+const oqs=()=>new URLSearchParams({d:$("fd").value,q:$("fq").value.trim()}).toString();
+async function oLoad(){
+  const r=await api("/api/admin/data?"+oqs());
   if(!r.ok){$("cnt").textContent="讀取失敗，請重新整理";return}
-  const j=await r.json();
-  NM=Object.fromEntries(j.byDistributor.filter(x=>x.code).map(x=>[x.code,x.name||""]));
-  if(!fdInit){
-    const keepD=$("fd").value;
-    $("fd").innerHTML='<option value="">全部經銷商</option><option value="direct">直接下單</option>'+
-      j.byDistributor.filter(x=>x.code).map(x=>`<option value="${esc(x.code)}">${esc(lab(x.code))}</option>`).join("")+
-      '<option value="deleted">已刪除的訂單</option>';
-    if(keepD)$("fd").value=keepD;
-    fdInit=true;
-  }
-  const tot=j.byDistributor.reduce((a,x)=>({o:a.o+x.orders,m:a.m+x.amount}),{o:0,m:0});
-  $("bd").innerHTML='<tr><th>經銷商</th><th class="n">訂單數</th><th class="n">含運總額</th></tr>'+
-    j.byDistributor.map(x=>`<tr><td>${esc(lab(x.code))}</td><td class="n">${x.orders}</td><td class="n">${money(x.amount)}</td></tr>`).join("")+
-    `<tr><th>合計</th><th class="n">${tot.o}</th><th class="n">${money(tot.m)}</th></tr>`;
+  const j=await r.json();setNames(j.byDistributor);
+  fillSelect($("fd"),distOptions(j.byDistributor,'<option value="deleted">已刪除的訂單</option>'));
   const sum=j.orders.reduce((a,o)=>a+o.total,0);
-  $("cnt").textContent=`符合 ${j.orders.length} 筆，合計 ${money(sum)}`+(j.orders.length>=3000?"（僅顯示最新 3000 筆）":"");
+  $("cnt").textContent=`符合 ${j.orders.length} 筆，合計 ${money(sum)}`+(j.orders.length>=3000?"（僅顯示最新 3000 筆）":"")+($("fd").value==="deleted"?"（已刪除的訂單）":"");
   $("ot").innerHTML='<tr><th>編號</th><th>時間</th><th>經銷商</th><th>訂購人</th><th>取貨</th><th class="n">總計</th></tr>'+
     (j.orders.length?j.orders.map(o=>`<tr class="o" data-i="${o.id}"><td>${esc(o.order_no)}</td><td>${tw(o.created_at)}</td><td><span class="tag">${esc(lab(o.distributor_code))}</span></td><td>${esc(o.orderer_name)}<br><span class="muted">${esc(o.orderer_phone)}</span></td><td>${esc(o.ship_method)}</td><td class="n">${money(o.total)}</td></tr>`).join(""):'<tr><td colspan="6" class="muted">沒有符合的訂單</td></tr>');
   window._orders=Object.fromEntries(j.orders.map(o=>[o.id,o]));
-  $("it").innerHTML='<tr><th>代碼</th><th>商品</th><th class="n">總數量</th><th class="n">金額</th></tr>'+
-    (j.itemTotals.length?j.itemTotals.map(x=>`<tr><td>${esc(x.code)}</td><td>${esc(x.name)}</td><td class="n">${x.qty}</td><td class="n">${money(x.amount)}</td></tr>`).join(""):'<tr><td colspan="4" class="muted">沒有資料</td></tr>');
 }
-
-$("ot").addEventListener("click",e=>{
+$("ot").addEventListener("click",async e=>{
+  const b=e.target.closest("button[data-act]");
+  if(b){
+    e.stopPropagation();
+    const msg=b.parentElement.querySelector("[data-msg]");
+    if(b.dataset.act==="delete"&&!b.classList.contains("armed")){
+      b.classList.add("armed");b.textContent="確定刪除？再按一次";msg.textContent="（刪除後可在「已刪除的訂單」復原）";
+      setTimeout(()=>{if(b.isConnected&&b.classList.contains("armed")){b.classList.remove("armed");b.textContent="刪除此訂單";msg.textContent=""}},5000);
+      return;
+    }
+    b.disabled=true;
+    try{
+      const r=await post("/api/admin/delete",{id:Number(b.dataset.id),restore:b.dataset.act==="restore"});
+      const j=await r.json().catch(()=>({}));
+      if(!r.ok){msg.textContent=j.error||"操作失敗";b.disabled=false;return}
+      await oLoad();
+    }catch(_){b.disabled=false}
+    return;
+  }
   const tr=e.target.closest("tr.o");if(!tr)return;
   const nx=tr.nextElementSibling;
   if(nx&&nx.classList.contains("det")){nx.remove();return}
@@ -175,94 +225,121 @@ $("ot").addEventListener("click",e=>{
       :`<button type="button" class="warn" data-act="delete" data-id="${o.id}">刪除此訂單</button>`}<span class="muted" data-msg></span></div></td>`;
   tr.after(d);
 });
+$("fs").onclick=()=>oLoad().catch(()=>{});
+$("fd").onchange=()=>oLoad().catch(()=>{});
+$("fq").addEventListener("keydown",e=>{if(e.key==="Enter")oLoad().catch(()=>{})});
+$("fx").onclick=()=>{location.href="/api/admin/export?"+oqs()};
 
-// 刪除需按兩次確認；復原按一次
-$("ot").addEventListener("click",async e=>{
-  const b=e.target.closest("button[data-act]");if(!b)return;
-  e.stopPropagation();
-  const msg=b.parentElement.querySelector("[data-msg]");
-  if(b.dataset.act==="delete"&&!b.classList.contains("armed")){
-    b.classList.add("armed");b.textContent="確定刪除？再按一次";msg.textContent="（刪除後可在「已刪除的訂單」復原）";
-    setTimeout(()=>{if(b.isConnected&&b.classList.contains("armed")){b.classList.remove("armed");b.textContent="刪除此訂單";msg.textContent=""}},5000);
-    return;
-  }
-  b.disabled=true;
-  try{
-    const r=await api("/api/admin/delete",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:Number(b.dataset.id),restore:b.dataset.act==="restore"})});
-    const j=await r.json().catch(()=>({}));
-    if(!r.ok){msg.textContent=j.error||"操作失敗";b.disabled=false;return}
-    await load();
-  }catch(_){b.disabled=false}
-});
-
-// ── 經銷商名稱 ──
-async function dLoad(){
-  const r=await api("/api/admin/distributors");if(!r.ok)return;const j=await r.json();
-  $("dt").innerHTML='<tr><th>代碼</th><th>經銷商名稱</th><th>專屬網址</th></tr>'+j.distributors.map(d=>
-    `<tr><td>${esc(d.code)}</td><td><input type="text" data-code="${esc(d.code)}" value="${esc(d.name||"")}" maxlength="50" placeholder="（未填）" style="width:100%;min-width:140px"></td><td class="muted" style="white-space:nowrap">${esc(location.origin+"/?d="+d.code)}</td></tr>`).join("");
+// ── ② 報表 ──
+async function rLoad(){
+  const r=await api("/api/admin/data?"+new URLSearchParams({d:$("rd").value||"",q:""}));
+  if(!r.ok)return;
+  const j=await r.json();setNames(j.byDistributor);
+  fillSelect($("rd"),distOptions(j.byDistributor));
+  const tot=j.byDistributor.reduce((a,x)=>({o:a.o+x.orders,m:a.m+x.amount}),{o:0,m:0});
+  const active=j.byDistributor.filter(x=>x.code&&x.orders>0).length;
+  $("kpi").innerHTML=`<div><span class="muted">有效訂單</span><b>${tot.o} 筆</b></div><div><span class="muted">含運總額</span><b>${money(tot.m)}</b></div><div><span class="muted">有訂單的經銷商</span><b>${active} 家</b></div>`;
+  $("bd").innerHTML='<tr><th>經銷商</th><th class="n">訂單數</th><th class="n">商品小計</th><th class="n">含運總額</th></tr>'+
+    j.byDistributor.map(x=>`<tr><td>${esc(lab(x.code))}</td><td class="n">${x.orders}</td><td class="n">${money(x.subtotal)}</td><td class="n">${money(x.amount)}</td></tr>`).join("")+
+    `<tr class="sum"><th>合計</th><th class="n">${tot.o}</th><th class="n">${money(j.byDistributor.reduce((a,x)=>a+x.subtotal,0))}</th><th class="n">${money(tot.m)}</th></tr>`;
+  const qsum=j.itemTotals.reduce((a,x)=>a+x.qty,0);
+  $("it").innerHTML='<tr><th>代碼</th><th>商品</th><th class="n">總數量</th><th class="n">金額</th></tr>'+
+    (j.itemTotals.length?j.itemTotals.map(x=>`<tr><td>${esc(x.code)}</td><td>${esc(x.name)}</td><td class="n">${x.qty}</td><td class="n">${money(x.amount)}</td></tr>`).join("")+
+      `<tr class="sum"><th></th><th>合計</th><th class="n">${qsum}</th><th class="n">${money(j.itemTotals.reduce((a,x)=>a+x.amount,0))}</th></tr>`
+      :'<tr><td colspan="4" class="muted">沒有資料</td></tr>');
 }
-$("dt").addEventListener("input",()=>{$("dmsg").textContent="尚未儲存"});
+$("rd").onchange=()=>rLoad().catch(()=>{});
+$("rx").onclick=()=>{location.href="/api/admin/export?"+new URLSearchParams({d:$("rd").value||"",q:""})};
+
+// ── ③ 經銷商設定 ──
+let N=null,editing=null;
+async function dLoad(){
+  const r=await api("/api/admin/notices");if(!r.ok)return;N=await r.json();
+  NM=Object.fromEntries(N.distributors.map(d=>[d.code,d.name||""]));
+  $("dfx").value=N.default;$("dfpv").innerHTML=fmtNotice(N.default);$("dfmsg").textContent="";
+  editing=null;dRender();
+}
+function dRender(){
+  // 保留未儲存的名稱輸入
+  const typed={};document.querySelectorAll("#dt input[data-code]").forEach(i=>typed[i.dataset.code]=i.value);
+  $("dt").innerHTML='<tr><th>代碼</th><th>經銷商名稱</th><th>專屬網址</th><th>說明文字</th></tr>'+N.distributors.map(d=>{
+    const url=location.origin+"/?d="+d.code, own=d.notice!=null, nm=d.code in typed?typed[d.code]:(d.name||"");
+    let h=`<tr data-code="${esc(d.code)}" class="${editing===d.code?"editing":""}"><td><b>${esc(d.code)}</b></td>
+      <td><input type="text" data-code="${esc(d.code)}" value="${esc(nm)}" maxlength="50" placeholder="（未填）" style="width:100%;min-width:140px"></td>
+      <td style="white-space:nowrap"><span class="muted">${esc(url)}</span> <button type="button" class="ghost small" data-copy="${esc(url)}">複製</button></td>
+      <td style="white-space:nowrap"><span class="tag ${own?"own":""}">${own?"自訂":"使用預設"}</span> <button type="button" class="ghost small" data-edit="${esc(d.code)}">${editing===d.code?"收合":"編輯"}</button></td></tr>`;
+    if(editing===d.code){
+      const t=own?d.notice:N.default;
+      h+=`<tr class="editing"><td></td><td colspan="3" class="ed">
+        <p class="muted" style="margin:0 0 6px">${own?"此經銷商的專屬說明：":"目前使用預設說明，修改後儲存就會變成此經銷商的專屬說明："}</p>
+        <textarea id="ex" rows="3" maxlength="1000">${esc(t)}</textarea>
+        <div class="row" style="margin-top:6px"><button type="button" id="esave">儲存說明</button>
+        ${own?'<button type="button" class="ghost" id="ereset">改回使用預設</button>':""}
+        <button type="button" class="ghost" id="ecancel">取消</button><span class="muted" id="emsg"></span></div>
+        <p class="muted" style="margin:8px 0 4px">預覽：</p><div class="pv" id="epv">${fmtNotice(t)}</div></td></tr>`;
+    }
+    return h;
+  }).join("");
+}
+async function saveNotice(target,text,msgEl){
+  msgEl.textContent="儲存中…";
+  try{
+    const r=await post("/api/admin/notices",{target,text});
+    const j=await r.json().catch(()=>({}));
+    if(!r.ok){msgEl.textContent=j.error||"儲存失敗";return false}
+    return true;
+  }catch(_){msgEl.textContent="儲存失敗";return false}
+}
+$("dt").addEventListener("click",async e=>{
+  const c=e.target.closest("[data-copy]");
+  if(c){try{await navigator.clipboard.writeText(c.dataset.copy);c.textContent="已複製"}catch(_){c.textContent="請手動複製"}setTimeout(()=>{c.textContent="複製"},1500);return}
+  const ed=e.target.closest("[data-edit]");
+  if(ed){editing=editing===ed.dataset.edit?null:ed.dataset.edit;dRender();if(editing)$("ex").focus();return}
+  if(e.target.id==="ecancel"){editing=null;dRender();return}
+  if(e.target.id==="esave"||e.target.id==="ereset"){
+    const code=editing,msg=$("emsg");e.target.disabled=true;
+    const ok=await saveNotice(code,e.target.id==="ereset"?null:$("ex").value,msg);
+    if(ok){const r=await api("/api/admin/notices");N=await r.json();editing=null;dRender();$("dmsg").textContent=`${code} 的說明已儲存（訂購頁約 30 秒內更新）`}
+    else e.target.disabled=false;
+  }
+});
+$("dt").addEventListener("input",e=>{
+  if(e.target.id==="ex"){$("epv").innerHTML=fmtNotice(e.target.value);$("emsg").textContent="尚未儲存"}
+  else if(e.target.matches("input[data-code]"))$("dmsg").textContent="名稱尚未儲存";
+});
+$("dfx").oninput=()=>{$("dfpv").innerHTML=fmtNotice($("dfx").value);$("dfmsg").textContent="尚未儲存"};
+$("dfsave").onclick=async()=>{
+  $("dfsave").disabled=true;
+  if(await saveNotice("default",$("dfx").value,$("dfmsg"))){const r=await api("/api/admin/notices");N=await r.json();dRender();$("dfmsg").textContent="已儲存（訂購頁約 30 秒內更新）"}
+  $("dfsave").disabled=false;
+};
 $("dsave").onclick=async()=>{
   const names={};document.querySelectorAll("#dt input[data-code]").forEach(i=>names[i.dataset.code]=i.value);
   $("dsave").disabled=true;$("dmsg").textContent="儲存中…";
   try{
-    const r=await api("/api/admin/distributors",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({names})});
+    const r=await post("/api/admin/distributors",{names});
     const j=await r.json().catch(()=>({}));
     if(!r.ok){$("dmsg").textContent=j.error||"儲存失敗";return}
-    fdInit=false;await Promise.all([dLoad(),load(),nLoad()]);$("dmsg").textContent="已儲存";
+    const r2=await api("/api/admin/notices");N=await r2.json();NM=Object.fromEntries(N.distributors.map(d=>[d.code,d.name||""]));
+    $("dt").innerHTML="";dRender();  // 清掉輸入暫存，以伺服器資料重畫
+    loaded.orders=0;$("dmsg").textContent="名稱已儲存";
   }catch(_){$("dmsg").textContent="儲存失敗"}
   finally{$("dsave").disabled=false}
 };
 
-// ── 說明文字 ──
-const fmtNotice=t=>esc(t).replace(/\*\*(.+?)\*\*/g,'<b style="color:var(--red)">$1</b>').replace(/\n/g,"<br>");
-let N=null;
-function nCur(){const t=$("nt").value;if(t==="default")return {text:N.default,own:true};const d=N.distributors.find(x=>x.code===t);return {text:d&&d.notice!=null?d.notice:N.default,own:!!(d&&d.notice!=null)}}
-function nShow(){
-  const t=$("nt").value,c=nCur();
-  $("nx").value=c.text;$("npv").innerHTML=fmtNotice(c.text);$("nmsg").textContent="";
-  $("nst").textContent=t==="default"?"（無代碼網址與未另設的經銷商都用這則）":c.own?"（此經銷商有自己的說明）":"（目前使用預設說明）";
-  $("nreset").classList.toggle("hide",t==="default"||!c.own);
-}
-async function nLoad(){
-  const r=await api("/api/admin/notices");if(!r.ok)return;N=await r.json();
-  const keep=$("nt").value;
-  $("nt").innerHTML='<option value="default">預設說明</option>'+N.distributors.map(d=>`<option value="${esc(d.code)}">${esc(d.code+(d.name?" "+d.name:""))}${d.notice!=null?"（自訂）":""}</option>`).join("");
-  if(keep)$("nt").value=keep;nShow();
-}
-async function nSave(text){
-  const b1=$("nsave"),b2=$("nreset");b1.disabled=b2.disabled=true;$("nmsg").textContent="儲存中…";
-  try{
-    const r=await api("/api/admin/notices",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({target:$("nt").value,text})});
-    const j=await r.json().catch(()=>({}));
-    if(!r.ok){$("nmsg").textContent=j.error||"儲存失敗";return}
-    await nLoad();$("nmsg").textContent="已儲存（訂購頁約 30 秒內更新）";
-  }catch(_){$("nmsg").textContent="儲存失敗"}
-  finally{b1.disabled=b2.disabled=false}
-}
-$("nt").onchange=nShow;
-$("nx").oninput=()=>{$("npv").innerHTML=fmtNotice($("nx").value);$("nmsg").textContent="尚未儲存"};
-$("nsave").onclick=()=>nSave($("nx").value);
-$("nreset").onclick=()=>nSave(null);
-
-$("fs").onclick=()=>load().catch(()=>{});
-$("fd").onchange=()=>load().catch(()=>{});
-$("fq").addEventListener("keydown",e=>{if(e.key==="Enter")load().catch(()=>{})});
-$("fx").onclick=()=>{location.href="/api/admin/export?"+qs()};
-$("out").onclick=async()=>{await fetch("/api/admin/logout",{method:"POST"});fdInit=false;show(false)};
-
+// ── 登入／登出 ──
+$("out").onclick=async()=>{await fetch("/api/admin/logout",{method:"POST"});show(false)};
 $("lf").addEventListener("submit",async e=>{
   e.preventDefault();$("le").textContent="";$("lb").disabled=true;
   try{
     const r=await fetch("/api/admin/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({password:$("pw").value})});
     if(!r.ok){const j=await r.json().catch(()=>({}));$("le").textContent=j.error||"登入失敗，請稍後再試";return}
-    $("pw").value="";show(true);await load();nLoad().catch(()=>{});dLoad().catch(()=>{});
+    $("pw").value="";show(true);
   }catch(_){$("le").textContent="網路連線失敗"}
   finally{$("lb").disabled=false}
 });
-
 // 已有有效登入就直接進入
-fetch("/api/admin/data?d=&q=").then(r=>{if(r.ok){show(true);load();nLoad().catch(()=>{});dLoad().catch(()=>{})}}).catch(()=>{});
+fetch("/api/admin/notices").then(r=>{if(r.ok)show(true)}).catch(()=>{});
 </script>
 </body>
 </html>

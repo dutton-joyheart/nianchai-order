@@ -14,7 +14,11 @@
 - 價目表：前台 `public/index.html` 內的 SETS/PICKS/ALL 是來源；`npm run catalog` 產生 `lib/catalog.json`，伺服器以它重算金額，不採信前端價格。**改價格/商品後必須重跑 `npm run catalog`。**
 - 經銷商：網址 `?d=d01`～`d15`；無效或停用的代碼歸「直接下單」（distributor_id 為空）。新增經銷商＝在 `nianchai.distributors` 新增一筆（代碼格式 `d` + 2~3 位數字）。經銷商實際名稱由曉韻在後台「經銷商名稱」區塊填寫（`distributors.name`），只在後台與 Excel 顯示，訂購頁不顯示。
 - 運費：宅配與 7-11 冷凍交貨便，單筆 ≤1800 收 225，>1800 免運；自取免運（`lib/order.js` 的 `shippingFee`，前台 `calc()` 同步）。
-- 後台 `/admin.html`：單一共用密碼登入（HttpOnly cookie，12 小時）；訂單列表、依經銷商篩選、關鍵字搜尋、各經銷商統計、商品彙總、匯出 Excel（4 個工作表）。
+- 後台 `/admin.html`：單一共用密碼登入（HttpOnly cookie，12 小時）。分三個分頁（網址 #orders / #report / #dist）：
+  - 訂單：篩選（經銷商／已刪除）、搜尋、訂單列表與明細、刪除／復原、匯出 Excel。
+  - 報表：總覽數字、各經銷商統計、商品彙總（有自己的經銷商篩選，與訂單頁互不影響）、匯出 Excel。
+  - 經銷商設定：預設說明；每家一列（名稱、專屬網址＋複製、說明文字使用預設／自訂＋編輯）。
+  - Excel 匯出共 4 個工作表。
 - 後台登入防暴力猜測：同一來源 15 分鐘內錯 5 次即鎖（以最後一次成功登入後起算），全站 15 分鐘內錯 30 次全部暫停；紀錄在 `nianchai.login_attempts`。
 - 訂購頁上方說明文字：後台「頁面上方說明文字」區塊可編輯預設說明（`settings.default_notice`）與各經銷商專屬說明（`distributors.notice`，空值 = 用預設）。訂購頁載入時呼叫 `/api/notice?d=代碼`（快取 30 秒）；頁面 HTML 內寫死的文字只是讀取失敗時的備援。格式：換行保留，`**文字**` 為紅色粗體，其他一律跳脫。
 - 刪除訂單為「標記刪除」（`orders.deleted_at`），按兩次確認；已刪除的訂單不進列表、統計、匯出，可在篩選「已刪除的訂單」中復原。`nianchai_app` 只有 `deleted_at` 欄位的 UPDATE 權限，沒有 DELETE 權限。
