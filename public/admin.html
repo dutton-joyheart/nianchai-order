@@ -71,6 +71,23 @@ button.warn.armed{background:var(--red);color:#fff}
     <p class="muted" id="cnt" style="margin:8px 0 0"></p>
   </div>
 
+  <div class="card" id="ncard">
+    <h2>頁面上方說明文字</h2>
+    <p class="muted" style="margin:0 0 8px">可換行；用 **兩個星號** 包住的字會顯示成紅色粗體。經銷商沒有另外設定時，顯示預設說明。</p>
+    <div class="row" style="margin-bottom:8px">
+      <select id="nt" aria-label="要編輯的說明"></select>
+      <span class="muted" id="nst"></span>
+    </div>
+    <textarea id="nx" rows="4" maxlength="1000" style="width:100%;font:inherit;font-size:15px;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)"></textarea>
+    <div class="row" style="margin-top:8px">
+      <button type="button" id="nsave">儲存</button>
+      <button type="button" class="ghost" id="nreset">改回使用預設</button>
+      <span class="muted" id="nmsg"></span>
+    </div>
+    <p class="muted" style="margin:10px 0 4px">預覽：</p>
+    <div id="npv" style="border:1px solid var(--line);border-left:4px solid var(--gold);border-radius:8px;padding:10px 12px;font-size:14px;background:var(--bg)"></div>
+  </div>
+
   <div class="card">
     <h2>訂單</h2>
     <div class="scroll"><table id="ot"></table></div>
@@ -168,6 +185,37 @@ $("ot").addEventListener("click",async e=>{
   }catch(_){b.disabled=false}
 });
 
+// ── 說明文字 ──
+const fmtNotice=t=>esc(t).replace(/\*\*(.+?)\*\*/g,'<b style="color:var(--red)">$1</b>').replace(/\n/g,"<br>");
+let N=null;
+function nCur(){const t=$("nt").value;if(t==="default")return {text:N.default,own:true};const d=N.distributors.find(x=>x.code===t);return {text:d&&d.notice!=null?d.notice:N.default,own:!!(d&&d.notice!=null)}}
+function nShow(){
+  const t=$("nt").value,c=nCur();
+  $("nx").value=c.text;$("npv").innerHTML=fmtNotice(c.text);$("nmsg").textContent="";
+  $("nst").textContent=t==="default"?"（無代碼網址與未另設的經銷商都用這則）":c.own?"（此經銷商有自己的說明）":"（目前使用預設說明）";
+  $("nreset").classList.toggle("hide",t==="default"||!c.own);
+}
+async function nLoad(){
+  const r=await api("/api/admin/notices");if(!r.ok)return;N=await r.json();
+  const keep=$("nt").value;
+  $("nt").innerHTML='<option value="default">預設說明</option>'+N.distributors.map(d=>`<option value="${esc(d.code)}">${esc(d.code)}${d.notice!=null?"（自訂）":""}</option>`).join("");
+  if(keep)$("nt").value=keep;nShow();
+}
+async function nSave(text){
+  const b1=$("nsave"),b2=$("nreset");b1.disabled=b2.disabled=true;$("nmsg").textContent="儲存中…";
+  try{
+    const r=await api("/api/admin/notices",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({target:$("nt").value,text})});
+    const j=await r.json().catch(()=>({}));
+    if(!r.ok){$("nmsg").textContent=j.error||"儲存失敗";return}
+    await nLoad();$("nmsg").textContent="已儲存（訂購頁約 30 秒內更新）";
+  }catch(_){$("nmsg").textContent="儲存失敗"}
+  finally{b1.disabled=b2.disabled=false}
+}
+$("nt").onchange=nShow;
+$("nx").oninput=()=>{$("npv").innerHTML=fmtNotice($("nx").value);$("nmsg").textContent="尚未儲存"};
+$("nsave").onclick=()=>nSave($("nx").value);
+$("nreset").onclick=()=>nSave(null);
+
 $("fs").onclick=()=>load().catch(()=>{});
 $("fd").onchange=()=>load().catch(()=>{});
 $("fq").addEventListener("keydown",e=>{if(e.key==="Enter")load().catch(()=>{})});
@@ -179,13 +227,13 @@ $("lf").addEventListener("submit",async e=>{
   try{
     const r=await fetch("/api/admin/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({password:$("pw").value})});
     if(!r.ok){const j=await r.json().catch(()=>({}));$("le").textContent=j.error||"登入失敗，請稍後再試";return}
-    $("pw").value="";show(true);await load();
+    $("pw").value="";show(true);await load();nLoad().catch(()=>{});
   }catch(_){$("le").textContent="網路連線失敗"}
   finally{$("lb").disabled=false}
 });
 
 // 已有有效登入就直接進入
-fetch("/api/admin/data?d=&q=").then(r=>{if(r.ok){show(true);load()}}).catch(()=>{});
+fetch("/api/admin/data?d=&q=").then(r=>{if(r.ok){show(true);load();nLoad().catch(()=>{})}}).catch(()=>{});
 </script>
 </body>
 </html>

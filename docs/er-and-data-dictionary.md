@@ -8,6 +8,7 @@
 - 2026-12-09：建立 distributors、orders、order_items；預建 d01～d10。
 - 2026-12-10：orders 新增 `deleted_at`（標記刪除）；`nianchai_app` 新增 `deleted_at` 欄位的 UPDATE 權限。
 - 2026-12-10：新增 login_attempts（後台登入嘗試紀錄，防暴力猜密碼）。
+- 2026-12-11：distributors 新增 `notice`（經銷商專屬說明）；新增 settings（預設說明 `default_notice`）。
 
 ## ER Diagram
 
@@ -21,6 +22,7 @@ erDiagram
     text code UK "d01~d10"
     boolean is_active
     timestamptz created_at
+    text notice "nullable，空值 = 用預設說明"
   }
   orders {
     bigint id PK
@@ -62,9 +64,14 @@ erDiagram
     boolean ok
     timestamptz at
   }
+  settings {
+    text key PK
+    text value
+    timestamptz updated_at
+  }
 ```
 
-（login_attempts 為獨立表，與其他表無關聯。）
+（login_attempts、settings 為獨立表，與其他表無關聯。）
 
 ## Data Dictionary
 
@@ -75,6 +82,7 @@ erDiagram
 | code | text UNIQUE | 經銷商代碼，格式 `d` + 2~3 位數字（d01~d10），只用代碼，不存名稱 |
 | is_active | boolean | 是否啟用；停用後該代碼的訂單歸「直接下單」 |
 | created_at | timestamptz | 建立時間 |
+| notice | text | 訂購頁上方說明文字（最多 1000 字）；空值 = 顯示預設說明（settings.default_notice）。支援換行，`**文字**` 顯示為紅色粗體 |
 
 ### nianchai.orders（訂單）
 | 欄位 | 型別 | 說明 |
@@ -118,7 +126,16 @@ erDiagram
 
 規則：同一 IP 在 15 分鐘內、最後一次成功登入之後錯 5 次即鎖；全站 15 分鐘內錯 30 次全部暫停。
 
+### nianchai.settings（系統設定）
+| 欄位 | 型別 | 說明 |
+|---|---|---|
+| key | text PK | 設定名稱 |
+| value | text | 設定值（最多 1000 字） |
+| updated_at | timestamptz | 最後修改時間 |
+
+目前的設定：`default_notice` — 訂購頁上方的預設說明文字；無代碼網址、未另設說明的經銷商都顯示這則。
+
 ## 存取控制
 - schema 不開放給 PostgREST（anon / authenticated 無 usage 權限）。
-- 唯一使用者：資料庫角色 `nianchai_app`（Vercel 伺服器端使用）：SELECT distributors；SELECT/INSERT orders、order_items、login_attempts；只能 UPDATE orders 的 `deleted_at` 欄位；沒有 DELETE 權限；對 `public` 的任何表無權限；已開 RLS。
-- 瀏覽器不直接連 Supabase，所有讀寫經由 Vercel API；刪除／復原須後台登入。
+- 唯一使用者：資料庫角色 `nianchai_app`（Vercel 伺服器端使用）：SELECT distributors，且只能 UPDATE 其 `notice` 欄位；SELECT/UPDATE settings；SELECT/INSERT orders、order_items、login_attempts；只能 UPDATE orders 的 `deleted_at` 欄位；沒有 DELETE 權限；對 `public` 的任何表無權限；已開 RLS。
+- 瀏覽器不直接連 Supabase，所有讀寫經由 Vercel API；刪除／復原、修改說明文字須後台登入；公開 API 只有下單（`/api/order`）與讀取說明（`/api/notice`）。

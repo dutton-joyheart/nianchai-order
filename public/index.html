@@ -34,7 +34,7 @@ section>h2{font-size:22px;margin-bottom:12px;padding-bottom:6px;border-bottom:2p
   <p>冷凍年菜訂購單 ｜ 2027/1/18–1/27 陸續出貨</p>
 </header>
 <div class="wrap">
-  <div class="notice">
+  <div class="notice" id="notice">
     <b>線上訂購：</b>送出訂單後，我們會再與您聯絡確認訂單內容與付款方式。本網站不線上收款。<br>
     電話訂購：03-5836988 ／ 03-6027489 ／ 0933-836508
   </div>
@@ -252,6 +252,8 @@ function view(){
 document.querySelectorAll("input[name=ship]").forEach(r=>r.addEventListener("change",view));
 $("same").addEventListener("change",()=>$("recvf").classList.toggle("hide",$("same").checked));
 $("recvf").classList.add("hide");
+// 說明文字：**粗體** → 紅色粗體，換行保留；內容一律先跳脫
+const fmtNotice=t=>String(t).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])).replace(/\*\*(.+?)\*\*/g,"<b>$1</b>").replace(/\n/g,"<br>");
 const DIST=(()=>{const c=(new URLSearchParams(location.search).get("d")||"").trim().toLowerCase();return /^d\d{2,3}$/.test(c)?c:""})();
 $("go").addEventListener("click",async()=>{
   const r=calc(),s=ship(),v=id=>$(id).value.trim(),same=$("same").checked;
@@ -296,6 +298,7 @@ $("cp").addEventListener("click",async()=>{
   catch(_){const r=document.createRange();r.selectNodeContents($("txt"));const s=getSelection();s.removeAllRanges();s.addRange(r);$("cpmsg").textContent="請長按或按 Ctrl+C 複製已選取的文字。"}
 });
 view();
+fetch("/api/notice?d="+encodeURIComponent(DIST)).then(r=>r.ok?r.json():null).then(j=>{if(j&&j.text)$("notice").innerHTML=fmtNotice(j.text)}).catch(()=>{});
 </script>
 </body>
 </html>
