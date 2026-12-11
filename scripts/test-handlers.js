@@ -46,7 +46,7 @@ const body = (o = {}) => ({ d: 'd03', ship: '快遞宅配', name: '王', phone: 
   assert.strictEqual(r.code, 200); assert.ok(/spreadsheetml/.test(r.headers['Content-Type']));
   const ExcelJS = require('exceljs'); const wb = new ExcelJS.Workbook(); await wb.xlsx.load(r.body);
   assert.deepStrictEqual(wb.worksheets.map(w => w.name), ['訂單', '商品明細', '商品彙總', '經銷商統計']);
-  assert.strictEqual(wb.getWorksheet('訂單').getRow(2).getCell(3).value, 'd03');
+  assert.strictEqual(wb.getWorksheet('訂單').getRow(2).getCell(3).value, 'd03'); assert.strictEqual(wb.getWorksheet('訂單').getRow(1).getCell(4).value, '經銷商名稱');
   assert.strictEqual(wb.getWorksheet('經銷商統計').getRow(4).getCell(1).value, '合計');
   console.log('ok - Excel 匯出（4 個工作表）', decodeURIComponent(r.headers['Content-Disposition']).slice(0, 80));
 

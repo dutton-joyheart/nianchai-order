@@ -4,6 +4,7 @@ const { fetchOrders, fetchByDistributor, itemTotals } = require('../../lib/admin
 
 const tw = d => new Date(d).toLocaleString('zh-TW', { timeZone: 'Asia/Taipei', hour12: false });
 const label = c => c || '直接下單';
+const nm = n => n || '';
 
 function styleHeader(ws) {
   const r = ws.getRow(1);
@@ -25,7 +26,7 @@ module.exports = async (req, res) => {
     const s1 = wb.addWorksheet('訂單');
     s1.columns = [
       { header: '訂單編號', key: 'no', width: 14 }, { header: '下單時間', key: 'at', width: 20 },
-      { header: '經銷商', key: 'dist', width: 10 }, { header: '取貨方式', key: 'ship', width: 16 },
+      { header: '經銷商', key: 'dist', width: 10 }, { header: '經銷商名稱', key: 'dname', width: 16 }, { header: '取貨方式', key: 'ship', width: 16 },
       { header: '訂購人', key: 'name', width: 12 }, { header: '訂購人電話', key: 'phone', width: 14 },
       { header: 'Email', key: 'email', width: 24 }, { header: '收件人', key: 'rname', width: 12 },
       { header: '收件人電話', key: 'rphone', width: 14 }, { header: '希望到貨日', key: 'want', width: 12 },
@@ -36,7 +37,7 @@ module.exports = async (req, res) => {
       { header: '備註', key: 'note', width: 30 },
     ];
     orders.forEach(o => s1.addRow({
-      no: o.order_no, at: tw(o.created_at), dist: label(o.distributor_code), ship: o.ship_method,
+      no: o.order_no, at: tw(o.created_at), dist: label(o.distributor_code), dname: nm(o.distributor_name), ship: o.ship_method,
       name: o.orderer_name, phone: o.orderer_phone, email: o.orderer_email || '',
       rname: o.receiver_name, rphone: o.receiver_phone, want: o.want_date || '',
       zip: o.zip || '', addr: o.address || '',
@@ -51,13 +52,13 @@ module.exports = async (req, res) => {
 
     const s2 = wb.addWorksheet('商品明細');
     s2.columns = [
-      { header: '訂單編號', key: 'no', width: 14 }, { header: '經銷商', key: 'dist', width: 10 },
+      { header: '訂單編號', key: 'no', width: 14 }, { header: '經銷商', key: 'dist', width: 10 }, { header: '經銷商名稱', key: 'dname', width: 16 },
       { header: '商品代碼', key: 'code', width: 10 }, { header: '商品名稱', key: 'name', width: 34 },
       { header: '單價', key: 'price', width: 10 }, { header: '數量', key: 'qty', width: 8 },
       { header: '小計', key: 'line', width: 10 },
     ];
     orders.forEach(o => o.items.forEach(i => s2.addRow({
-      no: o.order_no, dist: label(o.distributor_code), code: i.code, name: i.name,
+      no: o.order_no, dist: label(o.distributor_code), dname: nm(o.distributor_name), code: i.code, name: i.name,
       price: i.price, qty: i.qty, line: i.line,
     })));
     styleHeader(s2);
@@ -72,10 +73,10 @@ module.exports = async (req, res) => {
 
     const s4 = wb.addWorksheet('經銷商統計');
     s4.columns = [
-      { header: '經銷商', key: 'dist', width: 12 }, { header: '訂單數', key: 'orders', width: 10 },
+      { header: '經銷商', key: 'dist', width: 12 }, { header: '經銷商名稱', key: 'dname', width: 16 }, { header: '訂單數', key: 'orders', width: 10 },
       { header: '商品小計', key: 'subtotal', width: 12 }, { header: '含運總額', key: 'amount', width: 12 },
     ];
-    byDist.forEach(r => s4.addRow({ dist: label(r.code), orders: r.orders, subtotal: r.subtotal, amount: r.amount }));
+    byDist.forEach(r => s4.addRow({ dist: label(r.code), dname: nm(r.name), orders: r.orders, subtotal: r.subtotal, amount: r.amount }));
     s4.addRow({ dist: '合計', orders: byDist.reduce((a, r) => a + r.orders, 0),
       subtotal: byDist.reduce((a, r) => a + r.subtotal, 0), amount: byDist.reduce((a, r) => a + r.amount, 0) })
       .font = { bold: true };

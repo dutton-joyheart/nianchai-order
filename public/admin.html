@@ -71,6 +71,12 @@ button.warn.armed{background:var(--red);color:#fff}
     <p class="muted" id="cnt" style="margin:8px 0 0"></p>
   </div>
 
+  <div class="card" id="dcard">
+    <h2>經銷商名稱 <span class="muted">（只在後台與 Excel 顯示，客戶看不到）</span></h2>
+    <div class="scroll"><table id="dt"></table></div>
+    <div class="row" style="margin-top:8px"><button type="button" id="dsave">儲存名稱</button><span class="muted" id="dmsg"></span></div>
+  </div>
+
   <div class="card" id="ncard">
     <h2>頁面上方說明文字</h2>
     <p class="muted" style="margin:0 0 8px">可換行；用 **兩個星號** 包住的字會顯示成紅色粗體。經銷商沒有另外設定時，顯示預設說明。</p>
@@ -103,7 +109,8 @@ button.warn.armed{background:var(--red);color:#fff}
 <script>
 const $=id=>document.getElementById(id);
 const money=n=>"NT$ "+Number(n).toLocaleString();
-const lab=c=>c||"直接下單";
+let NM={};
+const lab=c=>c?(NM[c]?c+" "+NM[c]:c):"直接下單";
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const tw=d=>new Date(d).toLocaleString("zh-TW",{timeZone:"Asia/Taipei",hour12:false,month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit"});
 const twFull=d=>new Date(d).toLocaleString("zh-TW",{timeZone:"Asia/Taipei",hour12:false});
@@ -123,10 +130,13 @@ async function load(){
   const r=await api("/api/admin/data?"+qs());
   if(!r.ok){$("cnt").textContent="讀取失敗，請重新整理";return}
   const j=await r.json();
+  NM=Object.fromEntries(j.byDistributor.filter(x=>x.code).map(x=>[x.code,x.name||""]));
   if(!fdInit){
+    const keepD=$("fd").value;
     $("fd").innerHTML='<option value="">全部經銷商</option><option value="direct">直接下單</option>'+
-      j.byDistributor.filter(x=>x.code).map(x=>`<option value="${esc(x.code)}">${esc(x.code)}</option>`).join("")+
+      j.byDistributor.filter(x=>x.code).map(x=>`<option value="${esc(x.code)}">${esc(lab(x.code))}</option>`).join("")+
       '<option value="deleted">已刪除的訂單</option>';
+    if(keepD)$("fd").value=keepD;
     fdInit=true;
   }
   const tot=j.byDistributor.reduce((a,x)=>({o:a.o+x.orders,m:a.m+x.amount}),{o:0,m:0});
@@ -185,6 +195,25 @@ $("ot").addEventListener("click",async e=>{
   }catch(_){b.disabled=false}
 });
 
+// ── 經銷商名稱 ──
+async function dLoad(){
+  const r=await api("/api/admin/distributors");if(!r.ok)return;const j=await r.json();
+  $("dt").innerHTML='<tr><th>代碼</th><th>經銷商名稱</th><th>專屬網址</th></tr>'+j.distributors.map(d=>
+    `<tr><td>${esc(d.code)}</td><td><input type="text" data-code="${esc(d.code)}" value="${esc(d.name||"")}" maxlength="50" placeholder="（未填）" style="width:100%;min-width:140px"></td><td class="muted" style="white-space:nowrap">${esc(location.origin+"/?d="+d.code)}</td></tr>`).join("");
+}
+$("dt").addEventListener("input",()=>{$("dmsg").textContent="尚未儲存"});
+$("dsave").onclick=async()=>{
+  const names={};document.querySelectorAll("#dt input[data-code]").forEach(i=>names[i.dataset.code]=i.value);
+  $("dsave").disabled=true;$("dmsg").textContent="儲存中…";
+  try{
+    const r=await api("/api/admin/distributors",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({names})});
+    const j=await r.json().catch(()=>({}));
+    if(!r.ok){$("dmsg").textContent=j.error||"儲存失敗";return}
+    fdInit=false;await Promise.all([dLoad(),load(),nLoad()]);$("dmsg").textContent="已儲存";
+  }catch(_){$("dmsg").textContent="儲存失敗"}
+  finally{$("dsave").disabled=false}
+};
+
 // ── 說明文字 ──
 const fmtNotice=t=>esc(t).replace(/\*\*(.+?)\*\*/g,'<b style="color:var(--red)">$1</b>').replace(/\n/g,"<br>");
 let N=null;
@@ -198,7 +227,7 @@ function nShow(){
 async function nLoad(){
   const r=await api("/api/admin/notices");if(!r.ok)return;N=await r.json();
   const keep=$("nt").value;
-  $("nt").innerHTML='<option value="default">預設說明</option>'+N.distributors.map(d=>`<option value="${esc(d.code)}">${esc(d.code)}${d.notice!=null?"（自訂）":""}</option>`).join("");
+  $("nt").innerHTML='<option value="default">預設說明</option>'+N.distributors.map(d=>`<option value="${esc(d.code)}">${esc(d.code+(d.name?" "+d.name:""))}${d.notice!=null?"（自訂）":""}</option>`).join("");
   if(keep)$("nt").value=keep;nShow();
 }
 async function nSave(text){
@@ -227,13 +256,13 @@ $("lf").addEventListener("submit",async e=>{
   try{
     const r=await fetch("/api/admin/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({password:$("pw").value})});
     if(!r.ok){const j=await r.json().catch(()=>({}));$("le").textContent=j.error||"登入失敗，請稍後再試";return}
-    $("pw").value="";show(true);await load();nLoad().catch(()=>{});
+    $("pw").value="";show(true);await load();nLoad().catch(()=>{});dLoad().catch(()=>{});
   }catch(_){$("le").textContent="網路連線失敗"}
   finally{$("lb").disabled=false}
 });
 
 // 已有有效登入就直接進入
-fetch("/api/admin/data?d=&q=").then(r=>{if(r.ok){show(true);load();nLoad().catch(()=>{})}}).catch(()=>{});
+fetch("/api/admin/data?d=&q=").then(r=>{if(r.ok){show(true);load();nLoad().catch(()=>{});dLoad().catch(()=>{})}}).catch(()=>{});
 </script>
 </body>
 </html>

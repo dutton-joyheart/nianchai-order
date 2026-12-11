@@ -5,7 +5,7 @@
   "description": "歡喜心集 2027 年菜線上訂購單（臨時案子）",
   "scripts": {
     "catalog": "node scripts/extract-catalog.js",
-    "test": "node scripts/test.js && node scripts/test-handlers.js && node scripts/test-delete.js && node scripts/test-notice.js"
+    "test": "node scripts/test.js && node scripts/test-handlers.js && node scripts/test-delete.js && node scripts/test-notice.js && node scripts/test-names.js"
   },
   "dependencies": {
     "exceljs": "^4.4.0",
