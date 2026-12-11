@@ -36,6 +36,7 @@ tr.sum th{color:var(--ink);font-weight:700;border-top:2px solid var(--line)}
 .scroll{overflow-x:auto}
 tr.o{cursor:pointer}
 tr.o:hover{background:rgba(184,137,43,.08)}
+tr.o.open td{background:rgba(184,137,43,.14);font-weight:500}
 tr.det td{background:rgba(184,137,43,.06);vertical-align:top}
 .det ul{margin:0;padding-left:18px}
 .det .kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 16px;margin-bottom:8px}
@@ -219,7 +220,11 @@ $("ot").addEventListener("click",async e=>{
   }
   const tr=e.target.closest("tr.o");if(!tr)return;
   const nx=tr.nextElementSibling;
-  if(nx&&nx.classList.contains("det")){nx.remove();return}
+  if(nx&&nx.classList.contains("det")){nx.remove();tr.classList.remove("open");return}
+  // 同時只展開一筆：先收起其他已展開的明細
+  document.querySelectorAll("#ot tr.det").forEach(x=>x.remove());
+  document.querySelectorAll("#ot tr.o.open").forEach(x=>x.classList.remove("open"));
+  tr.classList.add("open");
   const o=window._orders[tr.dataset.i];
   const addr=o.ship_method==="快遞宅配"?`${esc(o.zip)} ${esc(o.address)}`:
     o.ship_method==="7-11 冷凍交貨便"?`門市① ${esc(o.store1_name)}（${esc(o.store1_no)}）`+(o.store2_name?`；備選② ${esc(o.store2_name)}（${esc(o.store2_no)}）`:""):"自取（711 星都心門市門口）";
