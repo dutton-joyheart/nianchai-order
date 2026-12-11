@@ -7,6 +7,7 @@
 ## 變更紀錄
 - 2026-12-09：建立 distributors、orders、order_items；預建 d01～d10。
 - 2026-12-11：新增經銷商 d11～d15（資料新增，schema 未變）。
+- 2026-12-12：orders 新增 `completed_at`（訂單完成標記）；`nianchai_app` 新增該欄位的 UPDATE 權限。
 - 2026-12-10：orders 新增 `deleted_at`（標記刪除）；`nianchai_app` 新增 `deleted_at` 欄位的 UPDATE 權限。
 - 2026-12-10：新增 login_attempts（後台登入嘗試紀錄，防暴力猜密碼）。
 - 2026-12-11：distributors 新增 `name`（經銷商實際名稱，僅後台與 Excel 顯示）。
@@ -51,6 +52,7 @@ erDiagram
     integer total
     timestamptz created_at
     timestamptz deleted_at "nullable，標記刪除"
+    timestamptz completed_at "nullable，完成時間"
   }
   order_items {
     bigint id PK
@@ -107,6 +109,7 @@ erDiagram
 | shipping_fee | integer | 運費（宅配或 7-11 冷凍交貨便，小計 ≤ 1800 收 225；超過 1800 或自取為 0） |
 | total | integer | 總計 |
 | created_at | timestamptz | 下單時間 |
+| completed_at | timestamptz | 後台標示完成的時間；空值 = 未完成。可改回未完成（設回空值）。已刪除的訂單不可標示 |
 | deleted_at | timestamptz | 後台刪除的時間；空值 = 有效訂單。已刪除的訂單不進列表、統計、匯出，可復原（設回空值）。不做實體刪除 |
 
 ### nianchai.order_items（訂單明細）
@@ -141,5 +144,5 @@ erDiagram
 
 ## 存取控制
 - schema 不開放給 PostgREST（anon / authenticated 無 usage 權限）。
-- 唯一使用者：資料庫角色 `nianchai_app`（Vercel 伺服器端使用）：SELECT distributors，且只能 UPDATE 其 `name`、`notice` 欄位；SELECT/UPDATE settings；SELECT/INSERT orders、order_items、login_attempts；只能 UPDATE orders 的 `deleted_at` 欄位；沒有 DELETE 權限；對 `public` 的任何表無權限；已開 RLS。
+- 唯一使用者：資料庫角色 `nianchai_app`（Vercel 伺服器端使用）：SELECT distributors，且只能 UPDATE 其 `name`、`notice` 欄位；SELECT/UPDATE settings；SELECT/INSERT orders、order_items、login_attempts；只能 UPDATE orders 的 `deleted_at`、`completed_at` 欄位；沒有 DELETE 權限；對 `public` 的任何表無權限；已開 RLS。
 - 瀏覽器不直接連 Supabase，所有讀寫經由 Vercel API；刪除／復原、修改說明文字須後台登入；公開 API 只有下單（`/api/order`）與讀取說明（`/api/notice`）。

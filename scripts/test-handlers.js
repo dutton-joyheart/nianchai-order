@@ -47,7 +47,7 @@ const body = (o = {}) => ({ d: 'd03', ship: '快遞宅配', name: '王', phone: 
   const ExcelJS = require('exceljs'); const wb = new ExcelJS.Workbook(); await wb.xlsx.load(r.body);
   assert.deepStrictEqual(wb.worksheets.map(w => w.name), ['訂單', '商品明細', '商品彙總', '經銷商統計']);
   assert.strictEqual(wb.getWorksheet('訂單').getRow(2).getCell(3).value, 'd03'); assert.strictEqual(wb.getWorksheet('訂單').getRow(1).getCell(4).value, '經銷商名稱');
-  assert.strictEqual(wb.getWorksheet('經銷商統計').getRow(4).getCell(1).value, '合計');
+  assert.strictEqual(wb.getWorksheet('經銷商統計').getRow(4).getCell(1).value, '合計'); assert.ok(wb.getWorksheet('訂單').getRow(1).values.includes('完成時間'));
   console.log('ok - Excel 匯出（4 個工作表）', decodeURIComponent(r.headers['Content-Disposition']).slice(0, 80));
 
   // 後台 API 未登入一律 401

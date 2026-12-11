@@ -17,8 +17,8 @@ function styleHeader(ws) {
 module.exports = async (req, res) => {
   if (!requireAdmin(req, res)) return;
   try {
-    const { d = '', q = '' } = req.query;
-    const [orders, byDist] = await Promise.all([fetchOrders({ d, q }), fetchByDistributor()]);
+    const { d = '', q = '', s = '' } = req.query;
+    const [orders, byDist] = await Promise.all([fetchOrders({ d, q, s }), fetchByDistributor()]);
 
     const wb = new ExcelJS.Workbook();
     wb.created = new Date();
@@ -34,7 +34,7 @@ module.exports = async (req, res) => {
       { header: '7-11 門市①', key: 's1', width: 20 }, { header: '7-11 備選②', key: 's2', width: 20 },
       { header: '商品', key: 'items', width: 50 }, { header: '商品小計', key: 'sub', width: 10 },
       { header: '運費', key: 'fee', width: 8 }, { header: '總計', key: 'tot', width: 10 },
-      { header: '備註', key: 'note', width: 30 },
+      { header: '備註', key: 'note', width: 30 }, { header: '完成時間', key: 'done', width: 20 },
     ];
     orders.forEach(o => s1.addRow({
       no: o.order_no, at: tw(o.created_at), dist: label(o.distributor_code), dname: nm(o.distributor_name), ship: o.ship_method,
@@ -44,7 +44,7 @@ module.exports = async (req, res) => {
       s1: o.store1_name ? `${o.store1_name}（${o.store1_no}）` : '',
       s2: o.store2_name ? `${o.store2_name}（${o.store2_no}）` : '',
       items: o.items.map(i => `${i.name}×${i.qty}`).join('、'),
-      sub: o.subtotal, fee: o.shipping_fee, tot: o.total, note: o.note || '',
+      sub: o.subtotal, fee: o.shipping_fee, tot: o.total, note: o.note || '', done: o.completed_at ? tw(o.completed_at) : '',
     }));
     // 電話、郵遞區號、店號等存成文字，避免開頭 0 被吃掉
     ['phone', 'rphone', 'zip'].forEach(k => { s1.getColumn(k).numFmt = '@'; });
@@ -84,7 +84,7 @@ module.exports = async (req, res) => {
 
     const buf = await wb.xlsx.writeBuffer();
     const stamp = new Date().toLocaleString('sv-SE', { timeZone: 'Asia/Taipei' }).replace(/[-: ]/g, '').slice(0, 12);
-    const tag = d === 'direct' ? '_直接下單' : /^d\d+$/.test(d) ? '_' + d : '';
+    const tag = (d === 'direct' ? '_直接下單' : /^d\d+$/.test(d) ? '_' + d : '') + (s === 'open' ? '_未完成' : s === 'done' ? '_已完成' : '');
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     res.setHeader('Content-Disposition', `attachment; filename*=UTF-8''${encodeURIComponent('年菜訂單' + tag + '_' + stamp + '.xlsx')}`);
     res.setHeader('Cache-Control', 'no-store');

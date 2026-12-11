@@ -42,6 +42,12 @@ tr.det td{background:rgba(184,137,43,.06);vertical-align:top}
 .det .kv span{color:var(--mute)}
 .tag{display:inline-block;font-size:12px;padding:0 8px;border-radius:99px;border:1px solid var(--gold);color:var(--gold);white-space:nowrap}
 .tag.own{border-color:var(--red);color:var(--red)}
+.st{display:inline-block;font-size:12px;padding:0 8px;border-radius:99px;white-space:nowrap}
+.st.done{background:var(--ok);color:#fff}
+.st.open{border:1px solid var(--line);color:var(--mute)}
+tr.o.isdone td{color:var(--mute)}
+button.okb{background:var(--ok);border-color:var(--ok);color:#fff;font-size:14px;padding:6px 12px}
+button.okb.undo{background:transparent;color:var(--ok)}
 .err{color:var(--red);font-size:14px;margin:8px 0 0}
 .del{margin-top:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 button.warn{background:transparent;color:var(--red);border-color:var(--red);font-size:14px;padding:6px 12px}
@@ -81,6 +87,7 @@ td.ed{padding:10px 8px 14px}
   <div class="card">
     <div class="row">
       <select id="fd" aria-label="經銷商"></select>
+      <select id="fst" aria-label="完成狀態"><option value="">全部狀態</option><option value="open">未完成</option><option value="done">已完成</option></select>
       <input type="search" id="fq" placeholder="搜尋姓名／電話／訂單編號" style="flex:1;min-width:180px">
       <button id="fs" type="button">查詢</button>
       <button id="fx" type="button" class="ghost">匯出 Excel</button>
@@ -172,7 +179,7 @@ function setNames(byD){NM=Object.fromEntries(byD.filter(x=>x.code).map(x=>[x.cod
 function fillSelect(el,html){const k=el.value;el.innerHTML=html;if(k&&[...el.options].some(o=>o.value===k))el.value=k}
 
 // ── ① 訂單 ──
-const oqs=()=>new URLSearchParams({d:$("fd").value,q:$("fq").value.trim()}).toString();
+const oqs=()=>new URLSearchParams({d:$("fd").value,q:$("fq").value.trim(),s:$("fd").value==="deleted"?"":$("fst").value}).toString();
 async function oLoad(){
   const r=await api("/api/admin/data?"+oqs());
   if(!r.ok){$("cnt").textContent="讀取失敗，請重新整理";return}
@@ -180,8 +187,11 @@ async function oLoad(){
   fillSelect($("fd"),distOptions(j.byDistributor,'<option value="deleted">已刪除的訂單</option>'));
   const sum=j.orders.reduce((a,o)=>a+o.total,0);
   $("cnt").textContent=`符合 ${j.orders.length} 筆，合計 ${money(sum)}`+(j.orders.length>=3000?"（僅顯示最新 3000 筆）":"")+($("fd").value==="deleted"?"（已刪除的訂單）":"");
-  $("ot").innerHTML='<tr><th>編號</th><th>時間</th><th>經銷商</th><th>訂購人</th><th>取貨</th><th class="n">總計</th></tr>'+
-    (j.orders.length?j.orders.map(o=>`<tr class="o" data-i="${o.id}"><td>${esc(o.order_no)}</td><td>${tw(o.created_at)}</td><td><span class="tag">${esc(lab(o.distributor_code))}</span></td><td>${esc(o.orderer_name)}<br><span class="muted">${esc(o.orderer_phone)}</span></td><td>${esc(o.ship_method)}</td><td class="n">${money(o.total)}</td></tr>`).join(""):'<tr><td colspan="6" class="muted">沒有符合的訂單</td></tr>');
+  $("fst").disabled=$("fd").value==="deleted";
+  const done=j.orders.filter(o=>o.completed_at).length;
+  $("cnt").textContent+=$("fd").value==="deleted"?"":`；其中已完成 ${done} 筆、未完成 ${j.orders.length-done} 筆`;
+  $("ot").innerHTML='<tr><th>編號</th><th>時間</th><th>經銷商</th><th>訂購人</th><th>取貨</th><th>狀態</th><th class="n">總計</th></tr>'+
+    (j.orders.length?j.orders.map(o=>`<tr class="o${o.completed_at?" isdone":""}" data-i="${o.id}"><td>${esc(o.order_no)}</td><td>${tw(o.created_at)}</td><td><span class="tag">${esc(lab(o.distributor_code))}</span></td><td>${esc(o.orderer_name)}<br><span class="muted">${esc(o.orderer_phone)}</span></td><td>${esc(o.ship_method)}</td><td>${o.deleted_at?'<span class="st open">已刪除</span>':o.completed_at?'<span class="st done">已完成</span>':'<span class="st open">未完成</span>'}</td><td class="n">${money(o.total)}</td></tr>`).join(""):'<tr><td colspan="7" class="muted">沒有符合的訂單</td></tr>');
   window._orders=Object.fromEntries(j.orders.map(o=>[o.id,o]));
 }
 $("ot").addEventListener("click",async e=>{
@@ -195,11 +205,15 @@ $("ot").addEventListener("click",async e=>{
       return;
     }
     b.disabled=true;
+    const act=b.dataset.act, id=Number(b.dataset.id);
     try{
-      const r=await post("/api/admin/delete",{id:Number(b.dataset.id),restore:b.dataset.act==="restore"});
+      const r=(act==="done"||act==="undone")
+        ?await post("/api/admin/complete",{id,done:act==="done"})
+        :await post("/api/admin/delete",{id,restore:act==="restore"});
       const j=await r.json().catch(()=>({}));
       if(!r.ok){msg.textContent=j.error||"操作失敗";b.disabled=false;return}
       await oLoad();
+      if(act==="done"||act==="undone"){const tr=document.querySelector(`#ot tr.o[data-i="${id}"]`);if(tr)tr.click()}
     }catch(_){b.disabled=false}
     return;
   }
@@ -210,23 +224,28 @@ $("ot").addEventListener("click",async e=>{
   const addr=o.ship_method==="快遞宅配"?`${esc(o.zip)} ${esc(o.address)}`:
     o.ship_method==="7-11 冷凍交貨便"?`門市① ${esc(o.store1_name)}（${esc(o.store1_no)}）`+(o.store2_name?`；備選② ${esc(o.store2_name)}（${esc(o.store2_no)}）`:""):"自取（711 星都心門市門口）";
   const d=document.createElement("tr");d.className="det";
-  d.innerHTML=`<td colspan="6"><div class="kv">
+  d.innerHTML=`<td colspan="7"><div class="kv">
     <div><span>下單時間</span> ${twFull(o.created_at)}</div>
     <div><span>訂購人</span> ${esc(o.orderer_name)} ${esc(o.orderer_phone)} ${esc(o.orderer_email||"")}</div>
     <div><span>收件人</span> ${o.receiver_same?"同訂購人":esc(o.receiver_name)+" "+esc(o.receiver_phone)}</div>
     <div><span>取貨</span> ${esc(o.ship_method)}</div>
     <div><span>地址／門市</span> ${addr}</div>
     ${o.want_date?`<div><span>希望到貨日</span> ${esc(o.want_date)}</div>`:""}
-    ${o.note?`<div><span>備註</span> ${esc(o.note)}</div>`:""}</div>
+    ${o.note?`<div><span>備註</span> ${esc(o.note)}</div>`:""}
+    ${o.completed_at?`<div><span>完成時間</span> ${twFull(o.completed_at)}</div>`:""}</div>
     <ul>${o.items.map(i=>`<li>${esc(i.name)} × ${i.qty}　${money(i.line)}</li>`).join("")}</ul>
     <div style="margin-top:6px">商品小計 ${money(o.subtotal)}　運費 ${money(o.shipping_fee)}　<b>總計 ${money(o.total)}</b></div>
     <div class="del">${o.deleted_at
       ?`<span class="muted">已於 ${twFull(o.deleted_at)} 刪除</span><button type="button" class="warn" data-act="restore" data-id="${o.id}">復原此訂單</button>`
-      :`<button type="button" class="warn" data-act="delete" data-id="${o.id}">刪除此訂單</button>`}<span class="muted" data-msg></span></div></td>`;
+      :(o.completed_at
+        ?`<button type="button" class="okb undo" data-act="undone" data-id="${o.id}">改回未完成</button>`
+        :`<button type="button" class="okb" data-act="done" data-id="${o.id}">標示為已完成</button>`)+
+       `<button type="button" class="warn" data-act="delete" data-id="${o.id}">刪除此訂單</button>`}<span class="muted" data-msg></span></div></td>`;
   tr.after(d);
 });
 $("fs").onclick=()=>oLoad().catch(()=>{});
 $("fd").onchange=()=>oLoad().catch(()=>{});
+$("fst").onchange=()=>oLoad().catch(()=>{});
 $("fq").addEventListener("keydown",e=>{if(e.key==="Enter")oLoad().catch(()=>{})});
 $("fx").onclick=()=>{location.href="/api/admin/export?"+oqs()};
 
