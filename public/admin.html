@@ -169,6 +169,13 @@ function dateOptions(range,byDate,allLabel){
   return `<option value="">${allLabel}</option>`+[...set].sort().map(d=>`<option value="${d}">${fmtD(d)}${cnt[d]?"　"+cnt[d]+" 筆":""}</option>`).join("")+
     (cnt.none?`<option value="none">未指定　${cnt.none} 筆</option>`:"");
 }
+// 修改希望日期的選單：設定區間內每一天，再加上這張訂單目前的日期（若在區間外）
+function wdOptions(cur){
+  const r=window._range,set=new Set();
+  if(r){const d=new Date(r.start+"T00:00:00Z"),e=new Date(r.end+"T00:00:00Z");for(let n=0;d<=e&&n<60;n++,d.setUTCDate(d.getUTCDate()+1))set.add(d.toISOString().slice(0,10))}
+  if(cur)set.add(cur);
+  return (cur?"":'<option value="">（未指定）</option>')+[...set].sort().map(d=>`<option value="${d}"${d===cur?" selected":""}>${fmtD(d)}${r&&(d<r.start||d>r.end)?"（區間外）":""}</option>`).join("");
+}
 const post=(p,b)=>api(p,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b)});
 
 async function api(path,opt){
@@ -221,6 +228,7 @@ async function oLoad(){
   $("ot").innerHTML='<tr><th>編號</th><th>下單時間</th><th>希望日期</th><th>經銷商</th><th>訂購人</th><th>取貨</th><th>狀態</th><th class="n">總計</th></tr>'+
     (j.orders.length?j.orders.map(o=>`<tr class="o${o.completed_at?" isdone":""}" data-i="${o.id}"><td>${esc(o.order_no)}</td><td>${tw(o.created_at)}</td><td>${o.want_date?esc(fmtD(o.want_date)):'<span class="muted">未指定</span>'}</td><td><span class="tag">${esc(lab(o.distributor_code))}</span></td><td>${esc(o.orderer_name)}<br><span class="muted">${esc(o.orderer_phone)}</span></td><td>${esc(o.ship_method)}</td><td>${o.deleted_at?'<span class="st open">已刪除</span>':o.completed_at?'<span class="st done">已完成</span>':'<span class="st open">未完成</span>'}</td><td class="n">${money(o.total)}</td></tr>`).join(""):'<tr><td colspan="8" class="muted">沒有符合的訂單</td></tr>');
   window._orders=Object.fromEntries(j.orders.map(o=>[o.id,o]));
+  window._range=j.range;
 }
 $("ot").addEventListener("click",async e=>{
   const b=e.target.closest("button[data-act]");
@@ -235,13 +243,20 @@ $("ot").addEventListener("click",async e=>{
     b.disabled=true;
     const act=b.dataset.act, id=Number(b.dataset.id);
     try{
-      const r=(act==="done"||act==="undone")
+      if(act==="wdate"){
+        const v=document.querySelector(`select[data-wd="${id}"]`).value;
+        if(!v){msg.textContent="請選擇日期";b.disabled=false;return}
+        if(v===(window._orders[id]||{}).want_date){msg.textContent="日期沒有變更";b.disabled=false;return}
+      }
+      const r=act==="wdate"
+        ?await post("/api/admin/want-date",{id,date:document.querySelector(`select[data-wd="${id}"]`).value})
+        :(act==="done"||act==="undone")
         ?await post("/api/admin/complete",{id,done:act==="done"})
         :await post("/api/admin/delete",{id,restore:act==="restore"});
       const j=await r.json().catch(()=>({}));
       if(!r.ok){msg.textContent=j.error||"操作失敗";b.disabled=false;return}
       await oLoad();
-      if(act==="done"||act==="undone"){const tr=document.querySelector(`#ot tr.o[data-i="${id}"]`);if(tr)tr.click()}
+      if(act==="done"||act==="undone"||act==="wdate"){const tr=document.querySelector(`#ot tr.o[data-i="${id}"]`);if(tr)tr.click()}
     }catch(_){b.disabled=false}
     return;
   }
@@ -265,6 +280,9 @@ $("ot").addEventListener("click",async e=>{
     <div><span>希望日期</span> ${o.want_date?esc(fmtD(o.want_date)):"未指定"}</div>
     ${o.note?`<div><span>備註</span> ${esc(o.note)}</div>`:""}
     ${o.completed_at?`<div><span>完成時間</span> ${twFull(o.completed_at)}</div>`:""}</div>
+    ${o.deleted_at?"":`<div class="row" style="margin:0 0 8px"><span class="muted">修改希望日期</span>
+      <select data-wd="${o.id}" style="padding:5px 8px;font-size:14px">${wdOptions(o.want_date)}</select>
+      <button type="button" class="ghost small" data-act="wdate" data-id="${o.id}">更新日期</button><span class="muted" data-msg></span></div>`}
     <ul>${o.items.map(i=>`<li>${esc(i.name)} × ${i.qty}　${money(i.line)}</li>`).join("")}</ul>
     <div style="margin-top:6px">商品小計 ${money(o.subtotal)}　運費 ${money(o.shipping_fee)}　<b>總計 ${money(o.total)}</b></div>
     <div class="del">${o.deleted_at
