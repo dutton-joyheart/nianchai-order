@@ -1,6 +1,6 @@
 const ExcelJS = require('exceljs');
 const { requireAdmin } = require('../../lib/auth');
-const { fetchOrders, fetchByDistributor, itemTotals } = require('../../lib/admin-query');
+const { fetchOrders, fetchByDistributor, fetchByDate, itemTotals } = require('../../lib/admin-query');
 
 const tw = d => new Date(d).toLocaleString('zh-TW', { timeZone: 'Asia/Taipei', hour12: false });
 const label = c => c || '直接下單';
@@ -17,8 +17,8 @@ function styleHeader(ws) {
 module.exports = async (req, res) => {
   if (!requireAdmin(req, res)) return;
   try {
-    const { d = '', q = '', s = '' } = req.query;
-    const [orders, byDist] = await Promise.all([fetchOrders({ d, q, s }), fetchByDistributor()]);
+    const { d = '', q = '', s = '', w = '' } = req.query;
+    const [orders, byDist, byDate] = await Promise.all([fetchOrders({ d, q, s, w }), fetchByDistributor(), fetchByDate()]);
 
     const wb = new ExcelJS.Workbook();
     wb.created = new Date();
@@ -29,7 +29,7 @@ module.exports = async (req, res) => {
       { header: '經銷商', key: 'dist', width: 10 }, { header: '經銷商名稱', key: 'dname', width: 16 }, { header: '取貨方式', key: 'ship', width: 16 },
       { header: '訂購人', key: 'name', width: 12 }, { header: '訂購人電話', key: 'phone', width: 14 },
       { header: 'Email', key: 'email', width: 24 }, { header: '收件人', key: 'rname', width: 12 },
-      { header: '收件人電話', key: 'rphone', width: 14 }, { header: '希望到貨日', key: 'want', width: 12 },
+      { header: '收件人電話', key: 'rphone', width: 14 }, { header: '希望日期', key: 'want', width: 12 },
       { header: '郵遞區號', key: 'zip', width: 10 }, { header: '地址', key: 'addr', width: 36 },
       { header: '7-11 門市①', key: 's1', width: 20 }, { header: '7-11 備選②', key: 's2', width: 20 },
       { header: '商品', key: 'items', width: 50 }, { header: '商品小計', key: 'sub', width: 10 },
@@ -82,9 +82,17 @@ module.exports = async (req, res) => {
       .font = { bold: true };
     styleHeader(s4);
 
+    const s5 = wb.addWorksheet('各日期統計');
+    s5.columns = [
+      { header: '希望日期', key: 'date', width: 14 }, { header: '訂單數', key: 'orders', width: 10 },
+      { header: '已完成', key: 'done', width: 10 }, { header: '商品件數', key: 'qty', width: 10 }, { header: '含運總額', key: 'amount', width: 12 },
+    ];
+    byDate.forEach(r => s5.addRow({ date: r.date || '未指定', orders: r.orders, done: r.done, qty: r.qty, amount: r.amount }));
+    styleHeader(s5);
+
     const buf = await wb.xlsx.writeBuffer();
     const stamp = new Date().toLocaleString('sv-SE', { timeZone: 'Asia/Taipei' }).replace(/[-: ]/g, '').slice(0, 12);
-    const tag = (d === 'direct' ? '_直接下單' : /^d\d+$/.test(d) ? '_' + d : '') + (s === 'open' ? '_未完成' : s === 'done' ? '_已完成' : '');
+    const tag = (d === 'direct' ? '_直接下單' : /^d\d+$/.test(d) ? '_' + d : '') + (s === 'open' ? '_未完成' : s === 'done' ? '_已完成' : '') + (w === 'none' ? '_未指定日期' : /^\d{4}-\d{2}-\d{2}$/.test(w) ? '_' + w : '');
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     res.setHeader('Content-Disposition', `attachment; filename*=UTF-8''${encodeURIComponent('年菜訂單' + tag + '_' + stamp + '.xlsx')}`);
     res.setHeader('Cache-Control', 'no-store');

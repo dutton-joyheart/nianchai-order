@@ -31,7 +31,7 @@ section>h2{font-size:22px;margin-bottom:12px;padding-bottom:6px;border-bottom:2p
 </style>
 <header>
   <h1>歡喜心集 2027 年菜</h1>
-  <p>冷凍年菜訂購單 ｜ 2027/1/18–1/27 陸續出貨</p>
+  <p id="hdr">冷凍年菜訂購單 ｜ 2027/1/18–1/27 陸續出貨</p>
 </header>
 <div class="wrap">
   <div class="notice" id="notice">
@@ -90,8 +90,13 @@ section>h2{font-size:22px;margin-bottom:12px;padding-bottom:6px;border-bottom:2p
         <label><input type="radio" name="ship" value="7-11 冷凍交貨便">7-11 冷凍交貨便</label>
         <label><input type="radio" name="ship" value="自取（711 星都心門市門口）">自取（711 星都心門市門口）</label>
       </div>
-      <p class="hint" id="shiphint">新竹物流冷凍宅配，限台灣地區。單筆超過 1800 元（含折扣後）免運費，未達收 225 元運費。春節物流尖峰，無法指定配送日期與時段，也無法保證隔日到貨。</p>
+      <p class="hint" id="shiphint">新竹物流冷凍宅配，限台灣地區。單筆超過 1800 元（含折扣後）免運費，未達收 225 元運費。春節物流尖峰，無法指定配送時段，也無法保證隔日到貨。</p>
       <p class="hint hide" id="shiphint711">7-11 冷凍交貨便：單筆超過 1800 元（含折扣後）免運費，未達收 225 元運費。</p>
+      <div class="row" style="margin-top:12px">
+        <label class="f"><span><span id="wdt">希望到貨日期</span>（必選）</span>
+          <select id="rdate" required style="font:inherit;font-size:16px;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);width:100%"><option value="">請選擇日期</option></select></label>
+      </div>
+      <p class="hint">此為希望日期，我們會盡量依您選的日期安排，春節物流尖峰期間實際日期可能前後調整。</p>
     </fieldset>
     <fieldset><legend>訂購人</legend>
       <div class="row">
@@ -105,7 +110,6 @@ section>h2{font-size:22px;margin-bottom:12px;padding-bottom:6px;border-bottom:2p
       <div class="row" id="recvf">
         <label class="f">收件人姓名<input type="text" id="rname"></label>
         <label class="f">收件人電話<input type="tel" id="rphone" inputmode="tel"></label>
-        <label class="f" id="wantdate">希望到貨日期（僅供參考）<input type="date" id="rdate"></label>
       </div>
     </fieldset>
     <fieldset id="home"><legend>宅配地址</legend>
@@ -244,7 +248,7 @@ function view(){
   const s=ship();
   $("home").classList.toggle("hide",s!=="快遞宅配");
   $("store").classList.toggle("hide",s!=="7-11 冷凍交貨便");
-  $("wantdate").classList.toggle("hide",s!=="快遞宅配");
+  $("wdt").textContent=s==="快遞宅配"?"希望到貨日期":s==="7-11 冷凍交貨便"?"希望到店日期":"希望取貨日期";
   $("shiphint").classList.toggle("hide",s!=="快遞宅配");
   $("shiphint711").classList.toggle("hide",s!=="7-11 冷凍交貨便");
   calc();
@@ -254,6 +258,20 @@ $("same").addEventListener("change",()=>$("recvf").classList.toggle("hide",$("sa
 $("recvf").classList.add("hide");
 // 說明文字：**粗體** → 紅色粗體，換行保留；內容一律先跳脫
 const fmtNotice=t=>String(t).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])).replace(/\*\*(.+?)\*\*/g,"<b>$1</b>").replace(/\n/g,"<br>");
+// 希望日期選單：依後台設定的區間產生，週幾一併顯示
+const WK="日一二三四五六";
+function setDates(start,end){
+  const sel=$("rdate"),keep=sel.value;let html='<option value="">請選擇日期</option>';
+  const d=new Date(start+"T00:00:00Z"),e=new Date(end+"T00:00:00Z");
+  for(let n=0;d<=e&&n<60;n++,d.setUTCDate(d.getUTCDate()+1)){
+    const iso=d.toISOString().slice(0,10);
+    html+=`<option value="${iso}">${d.getUTCFullYear()}/${d.getUTCMonth()+1}/${d.getUTCDate()}（${WK[d.getUTCDay()]}）</option>`;
+  }
+  sel.innerHTML=html;if(keep&&[...sel.options].some(o=>o.value===keep))sel.value=keep;
+  const md=s=>{const x=new Date(s+"T00:00:00Z");return (x.getUTCMonth()+1)+"/"+x.getUTCDate()};
+  $("hdr").textContent=`冷凍年菜訂購單 ｜ ${start.slice(0,4)}/${md(start)}–${md(end)} 陸續出貨`;
+}
+setDates("2027-01-18","2027-01-27"); // 備援：讀不到後台設定時使用
 const DIST=(()=>{const c=(new URLSearchParams(location.search).get("d")||"").trim().toLowerCase();return /^d\d{2,3}$/.test(c)?c:""})();
 $("go").addEventListener("click",async()=>{
   const r=calc(),s=ship(),v=id=>$(id).value.trim(),same=$("same").checked;
@@ -261,13 +279,15 @@ $("go").addEventListener("click",async()=>{
   if(!r.sel.length)e="請先選擇商品。";
   else if(!v("name")||!v("phone"))e="請填寫訂購人姓名與電話。";
   else if(!same&&(!v("rname")||!v("rphone")))e="請填寫收件人姓名與電話，或勾選「同訂購人」。";
+  else if(!v("rdate"))e="請選擇"+$("wdt").textContent+"。";
   else if(s==="快遞宅配"&&(!v("zip")||!v("addr")))e="請填寫宅配郵遞區號與地址。";
   else if(s==="7-11 冷凍交貨便"&&(!v("s1n")||!v("s1i")))e="請填寫 7-11 門市店名與店號。";
   $("err").textContent=e;if(e)return;
   const L=["【歡喜心集 2027 年菜訂單】","取貨方式："+s,"",
    "訂購人："+v("name")+"　電話："+v("phone")+(v("email")?"　Email："+v("email"):""),
    "收件人："+(same?"同訂購人":v("rname")+"　電話："+v("rphone"))];
-  if(s==="快遞宅配"){L.push("地址："+v("zip")+" "+v("addr"));if(v("rdate"))L.push("希望到貨日期："+v("rdate")+"（僅供參考）")}
+  L.push($("wdt").textContent+"："+$("rdate").selectedOptions[0].textContent);
+  if(s==="快遞宅配")L.push("地址："+v("zip")+" "+v("addr"));
   if(s==="7-11 冷凍交貨便"){L.push("門市①："+v("s1n")+"（"+v("s1i")+"）");if(v("s2n"))L.push("備選門市②："+v("s2n")+"（"+v("s2i")+"）")}
   L.push("","訂購商品：");r.sel.forEach(k=>L.push("・"+items[k].n+" × "+qty[k]+"　"+money(items[k].p*qty[k])));
   L.push("","商品小計："+money(r.sub),"運費："+money(r.fee),"總計："+money(r.total));
@@ -298,7 +318,7 @@ $("cp").addEventListener("click",async()=>{
   catch(_){const r=document.createRange();r.selectNodeContents($("txt"));const s=getSelection();s.removeAllRanges();s.addRange(r);$("cpmsg").textContent="請長按或按 Ctrl+C 複製已選取的文字。"}
 });
 view();
-fetch("/api/notice?d="+encodeURIComponent(DIST)).then(r=>r.ok?r.json():null).then(j=>{if(j&&j.text)$("notice").innerHTML=fmtNotice(j.text)}).catch(()=>{});
+fetch("/api/notice?d="+encodeURIComponent(DIST)).then(r=>r.ok?r.json():null).then(j=>{if(!j)return;if(j.text)$("notice").innerHTML=fmtNotice(j.text);if(j.dateStart&&j.dateEnd)setDates(j.dateStart,j.dateEnd)}).catch(()=>{});
 </script>
 </body>
 </html>

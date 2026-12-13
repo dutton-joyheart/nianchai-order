@@ -1,11 +1,14 @@
 const assert = require('assert');
 const fs = require('fs'), path = require('path');
-const { validate, shippingFee } = require('../lib/order');
+const { validate: _validate, shippingFee } = require('../lib/order');
+const R = { start: '2027-01-18', end: '2027-01-27' };
+const validate = b => _validate(b, R);
+const dates = require('../lib/dates');
 const catalog = require('../lib/catalog.json');
 
 let n = 0; const t = (name, fn) => { fn(); n++; console.log('ok -', name); };
 const base = () => ({ ship: '快遞宅配', name: '王小明', phone: '0912-345678', same: true,
-  zip: '300', addr: '新竹市東區某路1號', items: [{ id: 'S1', qty: 1 }] });
+  zip: '300', addr: '新竹市東區某路1號', rdate: '2027-01-20', items: [{ id: 'S1', qty: 1 }] });
 
 t('目錄與前台一致（70 項）', () => assert.strictEqual(Object.keys(catalog).length, 70));
 t('伺服器價格為準，忽略前端傳來的價格', () => {
@@ -43,6 +46,29 @@ t('7-11 與自取', () => {
   let b = base(); b.ship = '7-11 冷凍交貨便'; assert.ok(validate(b).error);
   b.s1n = '星都心'; b.s1i = '123456'; assert.ok(validate(b).value);
   b = base(); b.ship = '自取（711 星都心門市門口）'; assert.strictEqual(validate(b).value.ship, '自取');
+});
+t('希望日期：三種取貨方式都必填、須在區間內', () => {
+  for (const ship of ['快遞宅配', '7-11 冷凍交貨便', '自取']) {
+    const b = { ...base(), ship, s1n: '星都心', s1i: '123' };
+    assert.strictEqual(validate(b).value.wantDate, '2027-01-20');
+    let x = { ...b, rdate: '' }; assert.ok(/請選擇希望/.test(validate(x).error), ship);
+    x = { ...b, rdate: '2027-01-17' }; assert.ok(validate(x).error);
+    x = { ...b, rdate: '2027-01-28' }; assert.ok(validate(x).error);
+    x = { ...b, rdate: '2027-01-18' }; assert.ok(validate(x).value);
+    x = { ...b, rdate: '2027-01-27' }; assert.ok(validate(x).value);
+  }
+  assert.ok(_validate(base(), null).error, '沒有區間時一律拒絕');
+  assert.ok(/希望取貨日期/.test(validate({ ...base(), ship: '自取', rdate: '' }).error));
+  assert.ok(/希望到店日期/.test(validate({ ...base(), ship: '7-11 冷凍交貨便', s1n: 'a', s1i: '1', rdate: '' }).error));
+});
+t('日期區間檢查', () => {
+  assert.strictEqual(dates.checkRange('2027-01-18', '2027-01-27'), null);
+  assert.ok(dates.checkRange('2027-01-27', '2027-01-18'));
+  assert.ok(dates.checkRange('2027-02-30', '2027-03-01'), '不存在的日期');
+  assert.ok(dates.checkRange('2027-01-01', '2027-03-15'), '超過 60 天');
+  assert.strictEqual(dates.checkRange('2027-01-01', '2027-03-01'), null);
+  assert.ok(dates.checkRange('x', '2027-01-01'));
+  assert.ok(!dates.inRange("2027-01-20' or 1=1", R));
 });
 t('收件人同訂購人時複製訂購人資料', () => {
   const v = validate(base()).value; assert.strictEqual(v.rname, '王小明');

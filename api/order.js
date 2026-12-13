@@ -1,5 +1,6 @@
 const { getPool } = require('../lib/db');
 const { validate } = require('../lib/order');
+const { getRange } = require('../lib/dates');
 
 const CODE_RE = /^d[0-9]{2,3}$/;
 
@@ -14,7 +15,10 @@ module.exports = async (req, res) => {
     return res.status(200).json({ ok: true, orderNo: 'N0000-0000' });
   }
 
-  const { error, value: v } = validate(body);
+  let range;
+  try { range = await getRange(); }
+  catch (e) { console.error('range failed', e.message); return res.status(500).json({ error: '系統忙碌，訂單未送出，請稍後再試或來電訂購。' }); }
+  const { error, value: v } = validate(body, range);
   if (error) return res.status(400).json({ error });
 
   const code = body && typeof body.d === 'string' && CODE_RE.test(body.d) ? body.d : null;

@@ -13,11 +13,12 @@ const fakeClient = {
   },
   release() {},
 };
-require.cache[dbPath] = { id: dbPath, filename: dbPath, loaded: true, exports: { getPool: () => ({ connect: async () => fakeClient }) } };
+require.cache[dbPath] = { id: dbPath, filename: dbPath, loaded: true, exports: { getPool: () => ({ connect: async () => fakeClient,
+  query: async (sql) => /date_start/.test(sql) ? { rows: [{ key: 'date_start', value: '2027-01-18' }, { key: 'date_end', value: '2027-01-27' }] } : { rows: [] } }) } };
 
 const mkRes = () => { const r = { headers: {}, code: 200, setHeader(k, v) { this.headers[k] = v }, status(c) { this.code = c; return this }, json(b) { this.body = b; return this }, send(b) { this.body = b; return this } }; return r; };
 const order = require('../api/order');
-const body = (o = {}) => ({ d: 'd03', ship: '快遞宅配', name: '王', phone: '0912345678', same: true, zip: '300', addr: '新竹', items: [{ id: 'S1', qty: 1 }], ...o });
+const body = (o = {}) => ({ d: 'd03', ship: '快遞宅配', name: '王', phone: '0912345678', same: true, zip: '300', addr: '新竹', rdate: '2027-01-20', items: [{ id: 'S1', qty: 1 }], ...o });
 
 (async () => {
   let r = mkRes(); await order({ method: 'GET' }, r); assert.strictEqual(r.code, 405);
@@ -25,6 +26,7 @@ const body = (o = {}) => ({ d: 'd03', ship: '快遞宅配', name: '王', phone: 
   r = mkRes(); await order({ method: 'POST', body: body({ website: 'bot' }) }, r); assert.strictEqual(r.code, 200); assert.strictEqual(calls.length, 0, '機器人不應寫入');
   r = mkRes(); await order({ method: 'POST', body: body() }, r);
   assert.strictEqual(r.code, 200); assert.strictEqual(r.body.total, 2100); assert.strictEqual(r.body.orderNo, 'N1209-0001');
+  r = mkRes(); await order({ method: 'POST', body: body({ rdate: '2027-02-01' }) }, r); assert.strictEqual(r.code, 400, '區間外日期要擋');
   const ins = calls.find(c => c[0] === 'insert' && Array.isArray(c[1]) && c[1].length === 19); assert.strictEqual(ins[1][0], 3, 'd03 應對到 distributor_id=3');
   calls.length = 0;
   r = mkRes(); await order({ method: 'POST', body: body({ d: 'd99' }) }, r);
@@ -39,16 +41,17 @@ const body = (o = {}) => ({ d: 'd03', ship: '快遞宅配', name: '王', phone: 
     zip: '300', address: '新竹', store1_name: null, store2_name: null, note: null, subtotal: 2100, shipping_fee: 0, total: 2100,
     items: [{ code: 'S1', name: '福氣圓滿', price: 2100, qty: 1, line: 2100 }] }];
   const real = require('../lib/admin-query');
-  require.cache[aqPath].exports = { fetchOrders: async () => orders, fetchByDistributor: async () => [{ code: 'd03', orders: 1, subtotal: 2100, amount: 2100 }, { code: null, orders: 0, subtotal: 0, amount: 0 }], itemTotals: real.itemTotals };
+  require.cache[aqPath].exports = { fetchOrders: async () => orders, fetchByDistributor: async () => [{ code: 'd03', orders: 1, subtotal: 2100, amount: 2100 }, { code: null, orders: 0, subtotal: 0, amount: 0 }], fetchByDate: async () => [{ date: '2027-01-20', orders: 1, done: 0, qty: 1, amount: 2100 }, { date: null, orders: 2, done: 1, qty: 3, amount: 300 }], itemTotals: real.itemTotals };
   const auth = require('../lib/auth'); const exp = require('../api/admin/export');
   r = mkRes(); await exp({ headers: {}, query: {} }, r); assert.strictEqual(r.code, 401);
   r = mkRes(); await exp({ headers: { cookie: 'nc_admin=' + auth.makeToken() }, query: { d: 'd03' } }, r);
   assert.strictEqual(r.code, 200); assert.ok(/spreadsheetml/.test(r.headers['Content-Type']));
   const ExcelJS = require('exceljs'); const wb = new ExcelJS.Workbook(); await wb.xlsx.load(r.body);
-  assert.deepStrictEqual(wb.worksheets.map(w => w.name), ['訂單', '商品明細', '商品彙總', '經銷商統計']);
+  assert.deepStrictEqual(wb.worksheets.map(w => w.name), ['訂單', '商品明細', '商品彙總', '經銷商統計', '各日期統計']);
+  assert.strictEqual(wb.getWorksheet('各日期統計').getRow(3).getCell(1).value, '未指定');
   assert.strictEqual(wb.getWorksheet('訂單').getRow(2).getCell(3).value, 'd03'); assert.strictEqual(wb.getWorksheet('訂單').getRow(1).getCell(4).value, '經銷商名稱');
   assert.strictEqual(wb.getWorksheet('經銷商統計').getRow(4).getCell(1).value, '合計'); assert.ok(wb.getWorksheet('訂單').getRow(1).values.includes('完成時間'));
-  console.log('ok - Excel 匯出（4 個工作表）', decodeURIComponent(r.headers['Content-Disposition']).slice(0, 80));
+  console.log('ok - Excel 匯出（5 個工作表）', decodeURIComponent(r.headers['Content-Disposition']).slice(0, 80));
 
   // 後台 API 未登入一律 401
   for (const f of ['data']) { r = mkRes(); await require('../api/admin/' + f)({ headers: {}, query: {} }, r); assert.strictEqual(r.code, 401); }

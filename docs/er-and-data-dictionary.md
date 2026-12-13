@@ -7,6 +7,7 @@
 ## 變更紀錄
 - 2026-12-09：建立 distributors、orders、order_items；預建 d01～d10。
 - 2026-12-11：新增經銷商 d11～d15（資料新增，schema 未變）。
+- 2026-12-13：settings 新增 `date_start`、`date_end`（可選希望日期區間，後台可改）；orders.want_date 改為下單必填（由 API 檢查，資料庫仍可為空以相容舊訂單）；新增 want_date 索引。
 - 2026-12-12：orders 新增 `completed_at`（訂單完成標記）；`nianchai_app` 新增該欄位的 UPDATE 權限。
 - 2026-12-10：orders 新增 `deleted_at`（標記刪除）；`nianchai_app` 新增 `deleted_at` 欄位的 UPDATE 權限。
 - 2026-12-10：新增 login_attempts（後台登入嘗試紀錄，防暴力猜密碼）。
@@ -100,7 +101,7 @@ erDiagram
 | orderer_name, orderer_phone, orderer_email | text | 訂購人（email 選填） |
 | receiver_same | boolean | 收件人是否同訂購人 |
 | receiver_name, receiver_phone | text | 收件人（同訂購人時由伺服器複製訂購人資料） |
-| want_date | date | 希望到貨日期（僅供參考，僅宅配） |
+| want_date | date | 希望日期（宅配為到貨日、7-11 為到店日、自取為取貨日）。下單必填，須落在 settings 的 date_start～date_end 之間（API 檢查）；2026-12-13 以前的舊訂單可能為空 = 未指定 |
 | zip, address | text | 宅配郵遞區號與地址 |
 | store1_name, store1_no | text | 7-11 門市①店名、店號 |
 | store2_name, store2_no | text | 7-11 備選門市②店名、店號 |
@@ -140,7 +141,9 @@ erDiagram
 | value | text | 設定值（最多 1000 字） |
 | updated_at | timestamptz | 最後修改時間 |
 
-目前的設定：`default_notice` — 訂購頁上方的預設說明文字；無代碼網址、未另設說明的經銷商都顯示這則。
+目前的設定：
+- `default_notice` — 訂購頁上方的預設說明文字；無代碼網址、未另設說明的經銷商都顯示這則。
+- `date_start`、`date_end` — 可選希望日期區間（YYYY-MM-DD，最多 60 天）；訂購頁日期選單與頁首「陸續出貨」日期依此產生。
 
 ## 存取控制
 - schema 不開放給 PostgREST（anon / authenticated 無 usage 權限）。
