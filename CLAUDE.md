@@ -9,6 +9,7 @@
 
 ## 架構
 - 部署：Vercel（無框架）。`public/` 為靜態頁，`api/` 為 serverless functions，`vercel.json` 設 outputDirectory=public。
+- **Vercel Hobby 方案每次部署最多 12 個函式**：所以後台 API 集中在 `api/a/[action].js`、出貨 API 集中在 `api/s/[action].js`，實際處理程式在 `lib/handlers/admin|ship/*.js`；`vercel.json` 把 `/api/admin/:action`、`/api/ship/:action` rewrite 過去，對外網址不變。新增 API 時請加進路由表，不要在 `api/` 下新增檔案。目前共 4 個函式（`npm test` 會檢查 ≤ 12）。
 - 瀏覽器不直接連 Supabase。所有讀寫經 `api/*`，以專用角色 `nianchai_app`（只能 SELECT distributors、SELECT/INSERT orders 與 order_items）連線。
 - 環境變數（只放 Vercel，不進 git）：`DATABASE_URL`（nianchai_app 的連線字串，走 pooler）、`ADMIN_PASSWORD`（≥8 字元，曉韻後台密碼）、`SHIP_PASSWORD`（≥8 字元，出貨人員共用密碼）、`SESSION_SECRET`（≥32 字元）。
 - 價目表：前台 `public/index.html` 內的 SETS/PICKS/ALL 是來源；`npm run catalog` 產生 `lib/catalog.json`，伺服器以它重算金額，不採信前端價格。**改價格/商品後必須重跑 `npm run catalog`。**

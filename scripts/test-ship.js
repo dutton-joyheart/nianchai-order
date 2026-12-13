@@ -13,8 +13,8 @@ require.cache[dbPath] = { id: dbPath, filename: dbPath, loaded: true, exports: {
   if (/insert into nianchai.shipment_photos/.test(sql)) { if (p[0] === O.order_no && !O.deleted_at && photos < 5) { photos++; return { rowCount: 1, rows: [{ id: photos }] }; } return { rowCount: 0, rows: [] }; }
   return { rows: [] }; } }) } };
 const auth = require('../lib/auth'); const { normalizeNo } = require('../lib/ship');
-const login = require('../api/ship/login'), me = require('../api/ship/me'), order = require('../api/ship/order'), act = require('../api/ship/act'), photo = require('../api/ship/photo');
-const adminData = require('../api/admin/data');
+const login = require('../lib/handlers/ship/login'), me = require('../lib/handlers/ship/me'), order = require('../lib/handlers/ship/order'), act = require('../lib/handlers/ship/act'), photo = require('../lib/handlers/ship/photo');
+const adminData = require('../lib/handlers/admin/data');
 const mkRes = () => ({ headers: {}, code: 200, setHeader(k, v) { this.headers[k] = v }, status(c) { this.code = c; return this }, json(b) { this.body = b; return this }, send(b) { this.body = b; return this } });
 const H = { 'x-real-ip': '9.9.9.9' };
 (async () => {

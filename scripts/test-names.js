@@ -7,7 +7,7 @@ const client = { query: async (sql, p) => { tx.push(sql.trim().split(/\s/)[0]);
   if (/update nianchai.distributors set name/.test(sql)) names[p[1]] = p[0]; return { rows: [] }; }, release() {} };
 require.cache[dbPath] = { id: dbPath, filename: dbPath, loaded: true, exports: { getPool: () => ({ connect: async () => client,
   query: async () => ({ rows: Object.entries(names).map(([code, name]) => ({ code, name, is_active: true })) }) }) } };
-const h = require('../api/admin/distributors'); const auth = require('../lib/auth');
+const h = require('../lib/handlers/admin/distributors'); const auth = require('../lib/auth');
 const mkRes = () => ({ headers: {}, code: 200, setHeader(k, v) { this.headers[k] = v }, status(c) { this.code = c; return this }, json(b) { this.body = b; return this } });
 const ck = { cookie: 'nc_admin=' + auth.makeToken() };
 (async () => {

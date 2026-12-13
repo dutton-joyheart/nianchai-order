@@ -42,7 +42,7 @@ const body = (o = {}) => ({ d: 'd03', ship: '快遞宅配', name: '王', phone: 
     items: [{ code: 'S1', name: '福氣圓滿', price: 2100, qty: 1, line: 2100 }] }];
   const real = require('../lib/admin-query');
   require.cache[aqPath].exports = { fetchOrders: async () => orders, fetchByDistributor: async () => [{ code: 'd03', orders: 1, subtotal: 2100, amount: 2100 }, { code: null, orders: 0, subtotal: 0, amount: 0 }], fetchByDate: async () => [{ date: '2027-01-20', orders: 1, new: 1, picked: 0, shipped: 0, qty: 1, amount: 2100 }, { date: null, orders: 2, new: 0, picked: 1, shipped: 1, qty: 3, amount: 300 }], itemTotals: real.itemTotals };
-  const auth = require('../lib/auth'); const exp = require('../api/admin/export');
+  const auth = require('../lib/auth'); const exp = require('../lib/handlers/admin/export');
   r = mkRes(); await exp({ headers: {}, query: {} }, r); assert.strictEqual(r.code, 401);
   r = mkRes(); await exp({ headers: { cookie: 'nc_admin=' + auth.makeToken() }, query: { d: 'd03' } }, r);
   assert.strictEqual(r.code, 200); assert.ok(/spreadsheetml/.test(r.headers['Content-Type']));
@@ -54,15 +54,15 @@ const body = (o = {}) => ({ d: 'd03', ship: '快遞宅配', name: '王', phone: 
   console.log('ok - Excel 匯出（5 個工作表）', decodeURIComponent(r.headers['Content-Disposition']).slice(0, 80));
 
   // 後台 API 未登入一律 401
-  for (const f of ['data']) { r = mkRes(); await require('../api/admin/' + f)({ headers: {}, query: {} }, r); assert.strictEqual(r.code, 401); }
+  for (const f of ['data']) { r = mkRes(); await require('../lib/handlers/admin/' + f)({ headers: {}, query: {} }, r); assert.strictEqual(r.code, 401); }
   // 登入：以假 DB 控制失敗次數
   let fails = 0; const logged = [];
   require.cache[dbPath].exports = { getPool: () => ({ query: async (sql, p) => {
     if (/by_ip/.test(sql)) return { rows: [{ by_ip: fails, all_fail: fails }] };
     if (/insert into nianchai.login_attempts/.test(sql)) { logged.push(p); if (!p[1]) fails++; return { rows: [] }; }
     return { rows: [] }; } }) };
-  delete require.cache[require.resolve('../api/admin/login')];
-  const login = require('../api/admin/login');
+  delete require.cache[require.resolve('../lib/handlers/admin/login')];
+  const login = require('../lib/handlers/admin/login');
   const H = { 'x-real-ip': '1.2.3.4' };
   r = mkRes(); await login({ method: 'POST', headers: H, body: { password: 'wrong' } }, r); assert.strictEqual(r.code, 401);
   r = mkRes(); await login({ method: 'POST', headers: H, body: { password: 'x'.repeat(20) } }, r); assert.strictEqual(r.code, 200); assert.ok(/HttpOnly/.test(r.headers['Set-Cookie']));

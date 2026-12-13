@@ -5,7 +5,7 @@ const dbPath = require.resolve('../lib/db'); let last = null;
 require.cache[dbPath] = { id: dbPath, filename: dbPath, loaded: true, exports: { getPool: () => ({ query: async (sql, p) => {
   if (/set want_date/.test(sql)) { last = p; return p[0] === 11 ? { rowCount: 1, rows: [{ order_no: 'N1213-0011' }] } : { rowCount: 0, rows: [] }; }
   return { rows: [] }; } }) } };
-const h = require('../api/admin/want-date'); const auth = require('../lib/auth');
+const h = require('../lib/handlers/admin/want-date'); const auth = require('../lib/auth');
 const mkRes = () => ({ headers: {}, code: 200, setHeader(k, v) { this.headers[k] = v }, status(c) { this.code = c; return this }, json(b) { this.body = b; return this } });
 const ck = { cookie: 'nc_admin=' + auth.makeToken() };
 (async () => {

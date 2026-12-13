@@ -4,7 +4,7 @@ process.env.ADMIN_PASSWORD = 'x'.repeat(20); process.env.SESSION_SECRET = 'y'.re
 const aq = require.resolve('../lib/admin-query');
 let last;
 require.cache[aq] = { id: aq, filename: aq, loaded: true, exports: { setDeleted: async (id, del) => { last = [id, del]; return id === 7 ? 'N1210-0007' : null; } } };
-const del = require('../api/admin/delete'); const auth = require('../lib/auth');
+const del = require('../lib/handlers/admin/delete'); const auth = require('../lib/auth');
 const mkRes = () => ({ headers: {}, code: 200, setHeader(k, v) { this.headers[k] = v }, status(c) { this.code = c; return this }, json(b) { this.body = b; return this } });
 const ck = { cookie: 'nc_admin=' + auth.makeToken() };
 (async () => {

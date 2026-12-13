@@ -12,7 +12,7 @@ require.cache[dbPath] = { id: dbPath, filename: dbPath, loaded: true, exports: {
   if (/update nianchai.distributors/.test(sql)) { if (!(p[1] in state.d)) return { rowCount: 0 }; state.d[p[1]] = p[0]; return { rowCount: 1 }; }
   return { rows: [] }; } }) } };
 const { getNotice, saveNotice } = require('../lib/notice');
-const pub = require('../api/notice'); const adm = require('../api/admin/notices'); const auth = require('../lib/auth');
+const pub = require('../api/notice'); const adm = require('../lib/handlers/admin/notices'); const auth = require('../lib/auth');
 const mkRes = () => ({ headers: {}, code: 200, setHeader(k, v) { this.headers[k] = v }, status(c) { this.code = c; return this }, json(b) { this.body = b; return this } });
 const ck = { cookie: 'nc_admin=' + auth.makeToken() };
 (async () => {

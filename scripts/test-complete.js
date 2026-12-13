@@ -6,7 +6,7 @@ require.cache[dbPath] = { id: dbPath, filename: dbPath, loaded: true, exports: {
   q.push([sql, p]);
   if (/^\s*update nianchai.orders set/.test(sql)) return p[0] === 5 ? { rowCount: 1, rows: [{ order_no: 'N1213-0005' }] } : { rowCount: 0, rows: [] };
   return { rows: [] }; } }) } };
-const st = require('../api/admin/status'); const legacy = require('../api/admin/complete'); const auth = require('../lib/auth');
+const st = require('../lib/handlers/admin/status'); const legacy = require('../lib/handlers/admin/complete'); const auth = require('../lib/auth');
 const { fetchOrders } = require('../lib/admin-query');
 const mkRes = () => ({ headers: {}, code: 200, setHeader(k, v) { this.headers[k] = v }, status(c) { this.code = c; return this }, json(b) { this.body = b; return this } });
 const admin = { cookie: 'nc_admin=' + auth.makeToken('admin') }, ship = { cookie: 'nc_ship=' + auth.makeToken('ship') };
