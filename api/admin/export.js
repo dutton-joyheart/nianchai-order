@@ -29,7 +29,7 @@ module.exports = async (req, res) => {
       { header: '經銷商', key: 'dist', width: 10 }, { header: '經銷商名稱', key: 'dname', width: 16 }, { header: '取貨方式', key: 'ship', width: 16 },
       { header: '訂購人', key: 'name', width: 12 }, { header: '訂購人電話', key: 'phone', width: 14 },
       { header: 'Email', key: 'email', width: 24 }, { header: '收件人', key: 'rname', width: 12 },
-      { header: '收件人電話', key: 'rphone', width: 14 }, { header: '希望日期', key: 'want', width: 12 },
+      { header: '收件人電話', key: 'rphone', width: 14 }, { header: '到貨日期', key: 'want', width: 12 },
       { header: '郵遞區號', key: 'zip', width: 10 }, { header: '地址', key: 'addr', width: 36 },
       { header: '7-11 門市①', key: 's1', width: 20 }, { header: '7-11 備選②', key: 's2', width: 20 },
       { header: '商品', key: 'items', width: 50 }, { header: '商品小計', key: 'sub', width: 10 },
@@ -84,7 +84,7 @@ module.exports = async (req, res) => {
 
     const s5 = wb.addWorksheet('各日期統計');
     s5.columns = [
-      { header: '希望日期', key: 'date', width: 14 }, { header: '訂單數', key: 'orders', width: 10 },
+      { header: '到貨日期', key: 'date', width: 14 }, { header: '訂單數', key: 'orders', width: 10 },
       { header: '已完成', key: 'done', width: 10 }, { header: '商品件數', key: 'qty', width: 10 }, { header: '含運總額', key: 'amount', width: 12 },
     ];
     byDate.forEach(r => s5.addRow({ date: r.date || '未指定', orders: r.orders, done: r.done, qty: r.qty, amount: r.amount }));

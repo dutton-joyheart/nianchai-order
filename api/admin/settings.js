@@ -1,7 +1,7 @@
 const { requireAdmin } = require('../../lib/auth');
 const { getRange, saveRange } = require('../../lib/dates');
 
-// GET：{ dateStart, dateEnd }；POST { dateStart, dateEnd }：儲存可選希望日期區間
+// GET：{ dateStart, dateEnd }；POST { dateStart, dateEnd }：儲存可選到貨日期區間
 module.exports = async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   if (!requireAdmin(req, res)) return;

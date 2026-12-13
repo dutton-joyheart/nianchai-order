@@ -2,7 +2,7 @@ const { requireAdmin } = require('../../lib/auth');
 const { setWantDate } = require('../../lib/admin-query');
 const { isRealDate } = require('../../lib/dates');
 
-// POST { id, date: 'YYYY-MM-DD' } — 後台修改訂單希望日期（可設在區間外，由曉韻自行判斷）
+// POST { id, date: 'YYYY-MM-DD' } — 後台修改訂單到貨日期（可設在區間外，由曉韻自行判斷）
 module.exports = async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });

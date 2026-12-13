@@ -88,7 +88,7 @@ td.ed{padding:10px 8px 14px}
   <div class="card">
     <div class="row">
       <select id="fd" aria-label="經銷商"></select>
-      <select id="fw" aria-label="希望日期"></select>
+      <select id="fw" aria-label="到貨日期"></select>
       <select id="fst" aria-label="完成狀態"><option value="">全部狀態</option><option value="open">未完成</option><option value="done">已完成</option></select>
       <input type="search" id="fq" placeholder="搜尋姓名／電話／訂單編號" style="flex:1;min-width:180px">
       <button id="fs" type="button">查詢</button>
@@ -105,7 +105,7 @@ td.ed{padding:10px 8px 14px}
 <section id="p-report" class="hide" role="tabpanel">
   <div class="kpi" id="kpi"></div>
   <div class="card">
-    <h2>各日期統計 <span class="muted">（依客戶選的希望日期；不含已刪除的訂單）</span></h2>
+    <h2>各日期統計 <span class="muted">（依訂單的到貨日期；不含已刪除的訂單）</span></h2>
     <div class="scroll"><table id="bdt"></table></div>
   </div>
   <div class="card">
@@ -124,7 +124,7 @@ td.ed{padding:10px 8px 14px}
 <!-- ③ 經銷商設定 -->
 <section id="p-dist" class="hide" role="tabpanel">
   <div class="card">
-    <h2>可選的希望日期區間 <span class="muted">（訂購頁的日期選單與頁首「陸續出貨」日期都依這裡）</span></h2>
+    <h2>可選的到貨日期區間 <span class="muted">（訂購頁的日期選單與頁首「陸續出貨」日期都依這裡）</span></h2>
     <div class="row">
       <label>開始 <input type="date" id="ds"></label>
       <label>結束 <input type="date" id="de"></label>
@@ -169,7 +169,7 @@ function dateOptions(range,byDate,allLabel){
   return `<option value="">${allLabel}</option>`+[...set].sort().map(d=>`<option value="${d}">${fmtD(d)}${cnt[d]?"　"+cnt[d]+" 筆":""}</option>`).join("")+
     (cnt.none?`<option value="none">未指定　${cnt.none} 筆</option>`:"");
 }
-// 修改希望日期的選單：設定區間內每一天，再加上這張訂單目前的日期（若在區間外）
+// 修改到貨日期的選單：設定區間內每一天，再加上這張訂單目前的日期（若在區間外）
 function wdOptions(cur){
   const r=window._range,set=new Set();
   if(r){const d=new Date(r.start+"T00:00:00Z"),e=new Date(r.end+"T00:00:00Z");for(let n=0;d<=e&&n<60;n++,d.setUTCDate(d.getUTCDate()+1))set.add(d.toISOString().slice(0,10))}
@@ -225,7 +225,7 @@ async function oLoad(){
   $("fst").disabled=$("fd").value==="deleted";
   const done=j.orders.filter(o=>o.completed_at).length;
   $("cnt").textContent+=$("fd").value==="deleted"?"":`；其中已完成 ${done} 筆、未完成 ${j.orders.length-done} 筆`;
-  $("ot").innerHTML='<tr><th>編號</th><th>下單時間</th><th>希望日期</th><th>經銷商</th><th>訂購人</th><th>取貨</th><th>狀態</th><th class="n">總計</th></tr>'+
+  $("ot").innerHTML='<tr><th>編號</th><th>下單時間</th><th>到貨日期</th><th>經銷商</th><th>訂購人</th><th>取貨</th><th>狀態</th><th class="n">總計</th></tr>'+
     (j.orders.length?j.orders.map(o=>`<tr class="o${o.completed_at?" isdone":""}" data-i="${o.id}"><td>${esc(o.order_no)}</td><td>${tw(o.created_at)}</td><td>${o.want_date?esc(fmtD(o.want_date)):'<span class="muted">未指定</span>'}</td><td><span class="tag">${esc(lab(o.distributor_code))}</span></td><td>${esc(o.orderer_name)}<br><span class="muted">${esc(o.orderer_phone)}</span></td><td>${esc(o.ship_method)}</td><td>${o.deleted_at?'<span class="st open">已刪除</span>':o.completed_at?'<span class="st done">已完成</span>':'<span class="st open">未完成</span>'}</td><td class="n">${money(o.total)}</td></tr>`).join(""):'<tr><td colspan="8" class="muted">沒有符合的訂單</td></tr>');
   window._orders=Object.fromEntries(j.orders.map(o=>[o.id,o]));
   window._range=j.range;
@@ -277,10 +277,10 @@ $("ot").addEventListener("click",async e=>{
     <div><span>收件人</span> ${o.receiver_same?"同訂購人":esc(o.receiver_name)+" "+esc(o.receiver_phone)}</div>
     <div><span>取貨</span> ${esc(o.ship_method)}</div>
     <div><span>地址／門市</span> ${addr}</div>
-    <div><span>希望日期</span> ${o.want_date?esc(fmtD(o.want_date)):"未指定"}</div>
+    <div><span>到貨日期</span> ${o.want_date?esc(fmtD(o.want_date)):"未指定"}</div>
     ${o.note?`<div><span>備註</span> ${esc(o.note)}</div>`:""}
     ${o.completed_at?`<div><span>完成時間</span> ${twFull(o.completed_at)}</div>`:""}</div>
-    ${o.deleted_at?"":`<div class="row" style="margin:0 0 8px"><span class="muted">修改希望日期</span>
+    ${o.deleted_at?"":`<div class="row" style="margin:0 0 8px"><span class="muted">修改到貨日期</span>
       <select data-wd="${o.id}" style="padding:5px 8px;font-size:14px">${wdOptions(o.want_date)}</select>
       <button type="button" class="ghost small" data-act="wdate" data-id="${o.id}">更新日期</button><span class="muted" data-msg></span></div>`}
     <ul>${o.items.map(i=>`<li>${esc(i.name)} × ${i.qty}　${money(i.line)}</li>`).join("")}</ul>
@@ -308,7 +308,7 @@ async function rLoad(){
   fillSelect($("rd"),distOptions(j.byDistributor));
   fillSelect($("rw"),dateOptions(j.range,j.byDate,"全部日期"));
   const bt=j.byDate.reduce((a,x)=>({o:a.o+x.orders,d:a.d+x.done,q:a.q+x.qty,m:a.m+x.amount}),{o:0,d:0,q:0,m:0});
-  $("bdt").innerHTML='<tr><th>希望日期</th><th class="n">訂單數</th><th class="n">已完成</th><th class="n">未完成</th><th class="n">商品件數</th><th class="n">含運總額</th></tr>'+
+  $("bdt").innerHTML='<tr><th>到貨日期</th><th class="n">訂單數</th><th class="n">已完成</th><th class="n">未完成</th><th class="n">商品件數</th><th class="n">含運總額</th></tr>'+
     (j.byDate.length?j.byDate.map(x=>`<tr><td>${esc(fmtD(x.date))}${x.date&&(x.date<j.range.start||x.date>j.range.end)?' <span class="muted">（區間外）</span>':""}</td><td class="n">${x.orders}</td><td class="n">${x.done}</td><td class="n">${x.orders-x.done}</td><td class="n">${x.qty}</td><td class="n">${money(x.amount)}</td></tr>`).join("")+
       `<tr class="sum"><th>合計</th><th class="n">${bt.o}</th><th class="n">${bt.d}</th><th class="n">${bt.o-bt.d}</th><th class="n">${bt.q}</th><th class="n">${money(bt.m)}</th></tr>`
       :'<tr><td colspan="6" class="muted">目前沒有訂單</td></tr>');
