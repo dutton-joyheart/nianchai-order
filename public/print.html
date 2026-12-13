@@ -107,7 +107,7 @@ function page(o,printedAt,stamp,idx,total){
 
 (async()=>{
   // 只印網址 ids= 指定的訂單（後台勾選或「列印此訂單」）
-  const want=(new URLSearchParams(location.search).get("ids")||"").split(",").map(Number).filter(n=>Number.isInteger(n)&&n>0);
+  const want=(new URLSearchParams(location.search).get("ids")||"").split(",").filter(x=>/^[1-9][0-9]{0,17}$/.test(x));
   if(!want.length){$("info").textContent="沒有指定要列印的訂單";$("msg").innerHTML='請到 <a href="/admin.html">後台</a> 勾選訂單後再按列印。';return}
   let r;
   try{r=await fetch("/api/admin/data?d=&q=&s=&w=")}catch(_){$("info").textContent="網路連線失敗";return}
@@ -115,7 +115,7 @@ function page(o,printedAt,stamp,idx,total){
   if(!r.ok){$("info").textContent="讀取失敗，請重新整理";return}
   const j=await r.json();
   const ws=new Set(want);
-  const orders=j.orders.filter(o=>ws.has(o.id)&&!o.deleted_at).sort((a,b)=>a.order_no.localeCompare(b.order_no));
+  const orders=j.orders.filter(o=>ws.has(String(o.id))&&!o.deleted_at).sort((a,b)=>a.order_no.localeCompare(b.order_no));
   const skipped=ws.size-orders.length;
   if(!orders.length){$("info").textContent="沒有可列印的訂單";$("msg").textContent="勾選的訂單找不到，可能已被刪除，請回後台重新整理。";return}
   const now=new Date(),stamp=Math.floor(now/1000);

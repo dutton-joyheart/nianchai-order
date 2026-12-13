@@ -227,7 +227,7 @@ function setNames(byD){NM=Object.fromEntries(byD.filter(x=>x.code).map(x=>[x.cod
 function fillSelect(el,html){const k=el.value;el.innerHTML=html;if(k&&[...el.options].some(o=>o.value===k))el.value=k}
 
 // ── ① 訂單 ──
-const SEL=new Set(); // 勾選要列印的訂單 id
+const SEL=new Set(); // 勾選要列印的訂單 id（字串；資料庫 bigint 經 API 傳回是字串）
 const oqs=()=>new URLSearchParams({d:$("fd").value,q:$("fq").value.trim(),s:$("fd").value==="deleted"?"":$("fst").value,w:$("fw").value}).toString();
 async function oLoad(){
   const r=await api("/api/admin/data?"+oqs());
@@ -241,9 +241,9 @@ async function oLoad(){
   const cn={new:0,picked:0,shipped:0};j.orders.forEach(o=>cn[stOf(o)]++);
   $("cnt").textContent+=$("fd").value==="deleted"?"":`；訂單成立 ${cn.new}、撿貨完成 ${cn.picked}、已出貨 ${cn.shipped}`;
   const del=$("fd").value==="deleted";
-  const ids=new Set(j.orders.map(o=>o.id));[...SEL].forEach(i=>{if(del||!ids.has(i))SEL.delete(i)});
+  const ids=new Set(j.orders.map(o=>String(o.id)));[...SEL].forEach(i=>{if(del||!ids.has(i))SEL.delete(i)});
   $("ot").innerHTML='<tr><th class="ck">'+(del||!j.orders.length?'':'<input type="checkbox" id="selall" title="全選" aria-label="全選">')+'</th><th>編號</th><th>下單時間</th><th>到貨日期</th><th>經銷商</th><th>訂購人</th><th>取貨</th><th>狀態</th><th class="n">總計</th></tr>'+
-    (j.orders.length?j.orders.map(o=>`<tr class="o${o.shipped_at?" isdone":""}" data-i="${o.id}"><td class="ck">${del?"":`<input type="checkbox" class="sel" data-id="${o.id}"${SEL.has(o.id)?" checked":""} aria-label="勾選 ${esc(o.order_no)}">`}</td><td>${esc(o.order_no)}</td><td>${tw(o.created_at)}</td><td>${o.want_date?esc(fmtD(o.want_date)):'<span class="muted">未指定</span>'}</td><td><span class="tag">${esc(lab(o.distributor_code))}</span></td><td>${esc(o.orderer_name)}<br><span class="muted">${esc(o.orderer_phone)}</span></td><td>${esc(o.ship_method)}</td><td>${stTag(o)}</td><td class="n">${money(o.total)}</td></tr>`).join(""):'<tr><td colspan="9" class="muted">沒有符合的訂單</td></tr>');
+    (j.orders.length?j.orders.map(o=>`<tr class="o${o.shipped_at?" isdone":""}" data-i="${o.id}"><td class="ck">${del?"":`<input type="checkbox" class="sel" data-id="${o.id}"${SEL.has(String(o.id))?" checked":""} aria-label="勾選 ${esc(o.order_no)}">`}</td><td>${esc(o.order_no)}</td><td>${tw(o.created_at)}</td><td>${o.want_date?esc(fmtD(o.want_date)):'<span class="muted">未指定</span>'}</td><td><span class="tag">${esc(lab(o.distributor_code))}</span></td><td>${esc(o.orderer_name)}<br><span class="muted">${esc(o.orderer_phone)}</span></td><td>${esc(o.ship_method)}</td><td>${stTag(o)}</td><td class="n">${money(o.total)}</td></tr>`).join(""):'<tr><td colspan="9" class="muted">沒有符合的訂單</td></tr>');
   selSync();
   window._orders=Object.fromEntries(j.orders.map(o=>[o.id,o]));
   window._range=j.range;
@@ -253,12 +253,12 @@ $("ot").addEventListener("click",async e=>{
   if(cb||e.target.closest("td.ck")){
     e.stopPropagation();
     if(!cb)return;
-    if(cb.id==="selall"){document.querySelectorAll("#ot input.sel").forEach(x=>{x.checked=cb.checked;const i=Number(x.dataset.id);cb.checked?SEL.add(i):SEL.delete(i)})}
-    else{const i=Number(cb.dataset.id);cb.checked?SEL.add(i):SEL.delete(i)}
+    if(cb.id==="selall"){document.querySelectorAll("#ot input.sel").forEach(x=>{x.checked=cb.checked;const i=x.dataset.id;cb.checked?SEL.add(i):SEL.delete(i)})}
+    else{const i=cb.dataset.id;cb.checked?SEL.add(i):SEL.delete(i)}
     selSync();return;
   }
   const b=e.target.closest("button[data-act]");
-  if(b&&b.dataset.act==="print"){e.stopPropagation();printIds([Number(b.dataset.id)]);return}
+  if(b&&b.dataset.act==="print"){e.stopPropagation();printIds([b.dataset.id]);return}
   if(b){
     e.stopPropagation();
     const msg=b.parentElement.querySelector("[data-msg]");
