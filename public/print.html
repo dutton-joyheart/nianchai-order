@@ -106,21 +106,24 @@ function page(o,printedAt,stamp,idx,total){
 }
 
 (async()=>{
-  const qs=location.search.slice(1);
+  // 只印網址 ids= 指定的訂單（後台勾選或「列印此訂單」）
+  const want=(new URLSearchParams(location.search).get("ids")||"").split(",").map(Number).filter(n=>Number.isInteger(n)&&n>0);
+  if(!want.length){$("info").textContent="沒有指定要列印的訂單";$("msg").innerHTML='請到 <a href="/admin.html">後台</a> 勾選訂單後再按列印。';return}
   let r;
-  try{r=await fetch("/api/admin/data?"+qs)}catch(_){$("info").textContent="網路連線失敗";return}
+  try{r=await fetch("/api/admin/data?d=&q=&s=&w=")}catch(_){$("info").textContent="網路連線失敗";return}
   if(r.status===401){$("info").textContent="請先登入後台";$("msg").innerHTML='尚未登入，請到 <a href="/admin.html">後台</a> 登入後再按「列印出貨單」。';return}
   if(!r.ok){$("info").textContent="讀取失敗，請重新整理";return}
   const j=await r.json();
-  const orders=j.orders.filter(o=>!o.deleted_at).sort((a,b)=>a.order_no.localeCompare(b.order_no));
-  const skipped=j.orders.length-orders.length;
-  if(!orders.length){$("info").textContent="沒有可列印的訂單";$("msg").textContent="目前篩選條件下沒有訂單（已刪除的訂單不會列印）。";return}
+  const ws=new Set(want);
+  const orders=j.orders.filter(o=>ws.has(o.id)&&!o.deleted_at).sort((a,b)=>a.order_no.localeCompare(b.order_no));
+  const skipped=ws.size-orders.length;
+  if(!orders.length){$("info").textContent="沒有可列印的訂單";$("msg").textContent="勾選的訂單找不到，可能已被刪除，請回後台重新整理。";return}
   const now=new Date(),stamp=Math.floor(now/1000);
   const printedAt=now.toLocaleString("zh-TW",{timeZone:"Asia/Taipei",hour12:false});
   let html="";
   orders.forEach((o,k)=>{for(let c=0;c<COPIES;c++)html+=page(o,printedAt,stamp,k+1,orders.length)});
   $("pages").innerHTML=html;
-  $("info").textContent=`${orders.length} 張訂單，每張 ${COPIES} 份，共 ${orders.length*COPIES} 頁 A4`+(skipped?`（已略過 ${skipped} 張已刪除的訂單）`:"");
+  $("info").textContent=`${orders.length} 張訂單，每張 ${COPIES} 份，共 ${orders.length*COPIES} 頁 A4`+(skipped?`（有 ${skipped} 張找不到或已刪除，已略過）`:"");
   $("pr").disabled=false;$("pr").onclick=()=>window.print();
   setTimeout(()=>window.print(),300);
 })();
