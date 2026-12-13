@@ -34,7 +34,8 @@ module.exports = async (req, res) => {
       { header: '7-11 門市①', key: 's1', width: 20 }, { header: '7-11 備選②', key: 's2', width: 20 },
       { header: '商品', key: 'items', width: 50 }, { header: '商品小計', key: 'sub', width: 10 },
       { header: '運費', key: 'fee', width: 8 }, { header: '總計', key: 'tot', width: 10 },
-      { header: '備註', key: 'note', width: 30 }, { header: '完成時間', key: 'done', width: 20 },
+      { header: '備註', key: 'note', width: 30 }, { header: '狀態', key: 'st', width: 10 },
+      { header: '撿貨時間', key: 'picked', width: 20 }, { header: '出貨時間', key: 'shipped', width: 20 }, { header: '物流單照片', key: 'ph', width: 10 },
     ];
     orders.forEach(o => s1.addRow({
       no: o.order_no, at: tw(o.created_at), dist: label(o.distributor_code), dname: nm(o.distributor_name), ship: o.ship_method,
@@ -44,7 +45,8 @@ module.exports = async (req, res) => {
       s1: o.store1_name ? `${o.store1_name}（${o.store1_no}）` : '',
       s2: o.store2_name ? `${o.store2_name}（${o.store2_no}）` : '',
       items: o.items.map(i => `${i.name}×${i.qty}`).join('、'),
-      sub: o.subtotal, fee: o.shipping_fee, tot: o.total, note: o.note || '', done: o.completed_at ? tw(o.completed_at) : '',
+      sub: o.subtotal, fee: o.shipping_fee, tot: o.total, note: o.note || '', st: o.shipped_at ? (o.ship_method === '自取' ? '已取貨' : '已出貨') : o.picked_at ? '撿貨完成' : '訂單成立',
+      picked: o.picked_at ? tw(o.picked_at) : '', shipped: o.shipped_at ? tw(o.shipped_at) : '', ph: (o.photos || []).length,
     }));
     // 電話、郵遞區號、店號等存成文字，避免開頭 0 被吃掉
     ['phone', 'rphone', 'zip'].forEach(k => { s1.getColumn(k).numFmt = '@'; });
@@ -85,14 +87,15 @@ module.exports = async (req, res) => {
     const s5 = wb.addWorksheet('各日期統計');
     s5.columns = [
       { header: '到貨日期', key: 'date', width: 14 }, { header: '訂單數', key: 'orders', width: 10 },
-      { header: '已完成', key: 'done', width: 10 }, { header: '商品件數', key: 'qty', width: 10 }, { header: '含運總額', key: 'amount', width: 12 },
+      { header: '訂單成立', key: 'new', width: 10 }, { header: '撿貨完成', key: 'picked', width: 10 }, { header: '已出貨', key: 'shipped', width: 10 },
+      { header: '商品件數', key: 'qty', width: 10 }, { header: '含運總額', key: 'amount', width: 12 },
     ];
-    byDate.forEach(r => s5.addRow({ date: r.date || '未指定', orders: r.orders, done: r.done, qty: r.qty, amount: r.amount }));
+    byDate.forEach(r => s5.addRow({ date: r.date || '未指定', orders: r.orders, new: r.new, picked: r.picked, shipped: r.shipped, qty: r.qty, amount: r.amount }));
     styleHeader(s5);
 
     const buf = await wb.xlsx.writeBuffer();
     const stamp = new Date().toLocaleString('sv-SE', { timeZone: 'Asia/Taipei' }).replace(/[-: ]/g, '').slice(0, 12);
-    const tag = (d === 'direct' ? '_直接下單' : /^d\d+$/.test(d) ? '_' + d : '') + (s === 'open' ? '_未完成' : s === 'done' ? '_已完成' : '') + (w === 'none' ? '_未指定日期' : /^\d{4}-\d{2}-\d{2}$/.test(w) ? '_' + w : '');
+    const tag = (d === 'direct' ? '_直接下單' : /^d\d+$/.test(d) ? '_' + d : '') + ({ new: '_訂單成立', picked: '_撿貨完成', shipped: '_已出貨' }[s] || '') + (w === 'none' ? '_未指定日期' : /^\d{4}-\d{2}-\d{2}$/.test(w) ? '_' + w : '');
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     res.setHeader('Content-Disposition', `attachment; filename*=UTF-8''${encodeURIComponent('年菜訂單' + tag + '_' + stamp + '.xlsx')}`);
     res.setHeader('Cache-Control', 'no-store');

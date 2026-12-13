@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>列印出貨單</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="/vendor/qrcode-generator.js"></script>
+<style>
+@page{size:A4;margin:12mm}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;color:#111;background:#e9e6e1}
+.bar{position:sticky;top:0;background:#b3261e;color:#fff;padding:10px 16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;z-index:2}
+.bar button{font:inherit;font-size:16px;padding:8px 18px;border-radius:8px;border:1px solid #fff;background:#fff;color:#b3261e;font-weight:700;cursor:pointer}
+.bar span{font-size:14px}
+#msg{padding:24px;font-size:16px}
+.page{width:210mm;min-height:297mm;margin:12px auto;background:#fff;padding:12mm;box-shadow:0 1px 4px rgba(0,0,0,.2);display:flex;flex-direction:column}
+.top{display:flex;gap:8mm;align-items:flex-start;border-bottom:2px solid #111;padding-bottom:5mm}
+.qr{width:42mm;height:42mm;flex:none}
+.qr svg{width:100%;height:100%;display:block}
+.head{flex:1;min-width:0}
+.brand{font-size:13pt;color:#555;margin:0}
+.no{font-size:26pt;font-weight:700;letter-spacing:.02em;margin:1mm 0 2mm;font-family:"Consolas","Menlo",monospace}
+.big{display:grid;grid-template-columns:auto 1fr;gap:1.5mm 4mm;font-size:13pt}
+.big b{font-size:15pt}
+.k{color:#555}
+.sec{margin-top:5mm;font-size:11.5pt;display:grid;grid-template-columns:22mm 1fr;gap:1.5mm 3mm}
+table{width:100%;border-collapse:collapse;margin-top:5mm;font-size:11pt}
+th,td{border-bottom:1px solid #999;padding:1.5mm 2mm;text-align:left;vertical-align:top}
+th{border-bottom:2px solid #111;font-weight:700}
+td.c{width:9mm;text-align:center}
+td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.box{display:inline-block;width:5mm;height:5mm;border:1.5px solid #111;vertical-align:middle}
+.tot{margin-top:3mm;margin-left:auto;width:70mm;font-size:11.5pt}
+.tot div{display:flex;justify-content:space-between;padding:1mm 0}
+.tot .g{font-weight:700;font-size:13pt;border-top:2px solid #111;margin-top:1mm;padding-top:2mm}
+.note{margin-top:5mm;border:1px solid #999;padding:3mm;font-size:11pt;white-space:pre-wrap;word-break:break-word}
+.foot{margin-top:auto;padding-top:4mm;display:flex;justify-content:space-between;align-items:flex-end;font-size:10pt;color:#444;border-top:1px dashed #999}
+.foot .fno{font-size:20pt;font-weight:700;color:#111;font-family:"Consolas","Menlo",monospace}
+@media print{
+  body{background:#fff}
+  .bar,#msg{display:none!important}
+  .page{margin:0;box-shadow:none;width:auto;min-height:calc(297mm - 24mm);padding:0;page-break-after:always;break-after:page}
+  .page:last-child{page-break-after:auto;break-after:auto}
+}
+</style>
+</head>
+<body>
+<div class="bar"><button type="button" id="pr" disabled>列印</button><span id="info">讀取中…</span></div>
+<div id="msg"></div>
+<div id="pages"></div>
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const money=n=>"NT$ "+Number(n).toLocaleString();
+const WK="日一二三四五六";
+const fmtD=iso=>{if(!iso)return "未指定";const d=new Date(iso+"T00:00:00Z");return `${d.getUTCFullYear()}/${d.getUTCMonth()+1}/${d.getUTCDate()}（${WK[d.getUTCDay()]}）`};
+const COPIES=2;
+
+// QR 內容：出貨頁網址，附上列印時的到貨日期與列印時間，掃描時用來比對紙本是否過期
+function qrSvg(text){
+  const q=qrcode(0,"M");q.addData(text);q.make();
+  return q.createSvgTag({cellSize:4,margin:2,scalable:true});
+}
+function addr(o){
+  if(o.ship_method==="快遞宅配")return `${esc(o.zip)} ${esc(o.address)}`;
+  if(o.ship_method==="7-11 冷凍交貨便")return `門市① ${esc(o.store1_name)}（${esc(o.store1_no)}）`+(o.store2_name?`<br>備選② ${esc(o.store2_name)}（${esc(o.store2_no)}）`:"");
+  return "自取（711 星都心門市門口）";
+}
+function page(o,printedAt,stamp,idx,total){
+  const url=`${location.origin}/ship.html#o=${encodeURIComponent(o.order_no)}&d=${o.want_date||""}&t=${stamp}`;
+  const dist=o.distributor_code?(o.distributor_code+(o.distributor_name?" "+o.distributor_name:"")):"直接下單";
+  return `<section class="page">
+  <div class="top">
+    <div class="qr">${qrSvg(url)}</div>
+    <div class="head">
+      <p class="brand">歡喜心集 2027 年菜　出貨單</p>
+      <div class="no">${esc(o.order_no)}</div>
+      <div class="big">
+        <span class="k">到貨日期</span><b>${esc(fmtD(o.want_date))}</b>
+        <span class="k">取貨方式</span><b>${esc(o.ship_method)}</b>
+        <span class="k">經銷商</span><span>${esc(dist)}</span>
+      </div>
+    </div>
+  </div>
+  <div class="sec">
+    <span class="k">收件人</span><span><b>${esc(o.receiver_name)}</b>　${esc(o.receiver_phone)}</span>
+    <span class="k">${o.ship_method==="快遞宅配"?"地址":o.ship_method==="7-11 冷凍交貨便"?"門市":"取貨"}</span><span>${addr(o)}</span>
+    ${o.receiver_same?"":`<span class="k">訂購人</span><span>${esc(o.orderer_name)}　${esc(o.orderer_phone)}</span>`}
+  </div>
+  <table>
+    <tr><th></th><th>品名</th><th class="n">數量</th><th class="n">單價</th><th class="n">小計</th></tr>
+    ${o.items.map(i=>`<tr><td class="c"><span class="box"></span></td><td>${esc(i.name)}</td><td class="n"><b>${i.qty}</b></td><td class="n">${money(i.price)}</td><td class="n">${money(i.line)}</td></tr>`).join("")}
+  </table>
+  <div class="tot">
+    <div><span>商品小計</span><span>${money(o.subtotal)}</span></div>
+    <div><span>運費</span><span>${money(o.shipping_fee)}</span></div>
+    <div class="g"><span>總計</span><span>${money(o.total)}</span></div>
+  </div>
+  ${o.note?`<div class="note"><b>備註：</b>${esc(o.note)}</div>`:""}
+  <div class="foot">
+    <div>列印時間：${esc(printedAt)}<br>第 ${idx} / ${total} 筆</div>
+    <div class="fno">${esc(o.order_no)}</div>
+  </div>
+</section>`;
+}
+
+(async()=>{
+  const qs=location.search.slice(1);
+  let r;
+  try{r=await fetch("/api/admin/data?"+qs)}catch(_){$("info").textContent="網路連線失敗";return}
+  if(r.status===401){$("info").textContent="請先登入後台";$("msg").innerHTML='尚未登入，請到 <a href="/admin.html">後台</a> 登入後再按「列印出貨單」。';return}
+  if(!r.ok){$("info").textContent="讀取失敗，請重新整理";return}
+  const j=await r.json();
+  const orders=j.orders.filter(o=>!o.deleted_at).sort((a,b)=>a.order_no.localeCompare(b.order_no));
+  const skipped=j.orders.length-orders.length;
+  if(!orders.length){$("info").textContent="沒有可列印的訂單";$("msg").textContent="目前篩選條件下沒有訂單（已刪除的訂單不會列印）。";return}
+  const now=new Date(),stamp=Math.floor(now/1000);
+  const printedAt=now.toLocaleString("zh-TW",{timeZone:"Asia/Taipei",hour12:false});
+  let html="";
+  orders.forEach((o,k)=>{for(let c=0;c<COPIES;c++)html+=page(o,printedAt,stamp,k+1,orders.length)});
+  $("pages").innerHTML=html;
+  $("info").textContent=`${orders.length} 張訂單，每張 ${COPIES} 份，共 ${orders.length*COPIES} 頁 A4`+(skipped?`（已略過 ${skipped} 張已刪除的訂單）`:"");
+  $("pr").disabled=false;$("pr").onclick=()=>window.print();
+  setTimeout(()=>window.print(),300);
+})();
+</script>
+</body>
+</html>

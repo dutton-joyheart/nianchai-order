@@ -5,6 +5,7 @@
 > 任何 schema 修改都要同步更新本文件（GitHub `docs/er-and-data-dictionary.md` 與 Claude 專案文件 `claude/nianchai-er-and-data-dictionary.md` 兩份保持一致）。
 
 ## 變更紀錄
+- 2026-12-13：出貨流程。orders 新增 `picked_at`（撿貨完成）、`shipped_at`（已出貨），取代 `completed_at`（已移除；原「已完成」= 已出貨）；新增約束 shipped_at 不為空時 picked_at 也不得為空；新增 `shipment_photos`（物流單照片）。
 - 2026-12-09：建立 distributors、orders、order_items；預建 d01～d10。
 - 2026-12-11：新增經銷商 d11～d15（資料新增，schema 未變）。
 - 2026-12-13：`nianchai_app` 新增 orders.want_date 的 UPDATE 權限（後台修改到貨日期）。
@@ -21,6 +22,7 @@
 erDiagram
   distributors ||--o{ orders : "來源經銷商（可為空 = 直接下單）"
   orders ||--|{ order_items : "包含"
+  orders ||--o{ shipment_photos : "物流單照片（最多 5 張）"
 
   distributors {
     smallint id PK
@@ -54,7 +56,8 @@ erDiagram
     integer total
     timestamptz created_at
     timestamptz deleted_at "nullable，標記刪除"
-    timestamptz completed_at "nullable，完成時間"
+    timestamptz picked_at "nullable，撿貨完成時間"
+    timestamptz shipped_at "nullable，出貨時間"
   }
   order_items {
     bigint id PK
@@ -70,6 +73,13 @@ erDiagram
     text ip
     boolean ok
     timestamptz at
+  }
+  shipment_photos {
+    bigint id PK
+    bigint order_id FK
+    text mime
+    bytea data
+    timestamptz created_at
   }
   settings {
     text key PK
@@ -111,7 +121,8 @@ erDiagram
 | shipping_fee | integer | 運費（宅配或 7-11 冷凍交貨便，小計 ≤ 1800 收 225；超過 1800 或自取為 0） |
 | total | integer | 總計 |
 | created_at | timestamptz | 下單時間 |
-| completed_at | timestamptz | 後台標示完成的時間；空值 = 未完成。可改回未完成（設回空值）。已刪除的訂單不可標示 |
+| picked_at | timestamptz | 撿貨完成時間；空值 = 尚未撿貨 |
+| shipped_at | timestamptz | 出貨時間（自取為取貨時間）；空值 = 尚未出貨。不為空時 picked_at 也必須不為空（直接出貨時兩者同時寫入） |
 | deleted_at | timestamptz | 後台刪除的時間；空值 = 有效訂單。已刪除的訂單不進列表、統計、匯出，可復原（設回空值）。不做實體刪除 |
 
 ### nianchai.order_items（訂單明細）
@@ -125,11 +136,24 @@ erDiagram
 | qty | integer | 數量 1~99 |
 | line_total | integer | 小計 = unit_price × qty |
 
+訂單狀態由 picked_at / shipped_at 推得：兩者皆空 = 訂單成立；picked_at 有值、shipped_at 空 = 撿貨完成；shipped_at 有值 = 已出貨。出貨人員只能往前推進（API 以條件式更新，重複送出只記一次）；後台可設為任一狀態。
+
+### nianchai.shipment_photos（物流單照片）
+| 欄位 | 型別 | 說明 |
+|---|---|---|
+| id | bigint PK | 自動編號 |
+| order_id | bigint FK | 所屬訂單（ON DELETE CASCADE） |
+| mime | text | image/jpeg、image/png、image/webp |
+| data | bytea | 照片內容（手機端壓縮，最長邊 1600px；資料庫上限 1.5MB／張） |
+| created_at | timestamptz | 上傳時間 |
+
+每張訂單最多 5 張（API 檢查）；已刪除的訂單不可上傳。照片含客戶個資，只有後台登入者可檢視（`/api/admin/photo`）。
+
 ### nianchai.login_attempts（後台登入嘗試）
 | 欄位 | 型別 | 說明 |
 |---|---|---|
 | id | bigint PK | 自動編號 |
-| ip | text | 來源 IP（Vercel 的 x-real-ip / x-forwarded-for） |
+| ip | text | 來源 IP（Vercel 的 x-real-ip / x-forwarded-for）；出貨頁登入加前綴 `ship:`，與後台分開計算鎖定 |
 | ok | boolean | 是否登入成功 |
 | at | timestamptz | 嘗試時間 |
 
@@ -148,5 +172,5 @@ erDiagram
 
 ## 存取控制
 - schema 不開放給 PostgREST（anon / authenticated 無 usage 權限）。
-- 唯一使用者：資料庫角色 `nianchai_app`（Vercel 伺服器端使用）：SELECT distributors，且只能 UPDATE 其 `name`、`notice` 欄位；SELECT/UPDATE settings；SELECT/INSERT orders、order_items、login_attempts；只能 UPDATE orders 的 `deleted_at`、`completed_at`、`want_date` 欄位；沒有 DELETE 權限；對 `public` 的任何表無權限；已開 RLS。
+- 唯一使用者：資料庫角色 `nianchai_app`（Vercel 伺服器端使用）：SELECT distributors，且只能 UPDATE 其 `name`、`notice` 欄位；SELECT/UPDATE settings；SELECT/INSERT orders、order_items、login_attempts、shipment_photos；只能 UPDATE orders 的 `deleted_at`、`picked_at`、`shipped_at`、`want_date` 欄位；沒有 DELETE 權限；對 `public` 的任何表無權限；已開 RLS。
 - 瀏覽器不直接連 Supabase，所有讀寫經由 Vercel API；刪除／復原、修改說明文字須後台登入；公開 API 只有下單（`/api/order`）與讀取說明（`/api/notice`）。

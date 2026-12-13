@@ -41,7 +41,7 @@ const body = (o = {}) => ({ d: 'd03', ship: '快遞宅配', name: '王', phone: 
     zip: '300', address: '新竹', store1_name: null, store2_name: null, note: null, subtotal: 2100, shipping_fee: 0, total: 2100,
     items: [{ code: 'S1', name: '福氣圓滿', price: 2100, qty: 1, line: 2100 }] }];
   const real = require('../lib/admin-query');
-  require.cache[aqPath].exports = { fetchOrders: async () => orders, fetchByDistributor: async () => [{ code: 'd03', orders: 1, subtotal: 2100, amount: 2100 }, { code: null, orders: 0, subtotal: 0, amount: 0 }], fetchByDate: async () => [{ date: '2027-01-20', orders: 1, done: 0, qty: 1, amount: 2100 }, { date: null, orders: 2, done: 1, qty: 3, amount: 300 }], itemTotals: real.itemTotals };
+  require.cache[aqPath].exports = { fetchOrders: async () => orders, fetchByDistributor: async () => [{ code: 'd03', orders: 1, subtotal: 2100, amount: 2100 }, { code: null, orders: 0, subtotal: 0, amount: 0 }], fetchByDate: async () => [{ date: '2027-01-20', orders: 1, new: 1, picked: 0, shipped: 0, qty: 1, amount: 2100 }, { date: null, orders: 2, new: 0, picked: 1, shipped: 1, qty: 3, amount: 300 }], itemTotals: real.itemTotals };
   const auth = require('../lib/auth'); const exp = require('../api/admin/export');
   r = mkRes(); await exp({ headers: {}, query: {} }, r); assert.strictEqual(r.code, 401);
   r = mkRes(); await exp({ headers: { cookie: 'nc_admin=' + auth.makeToken() }, query: { d: 'd03' } }, r);
@@ -50,7 +50,7 @@ const body = (o = {}) => ({ d: 'd03', ship: '快遞宅配', name: '王', phone: 
   assert.deepStrictEqual(wb.worksheets.map(w => w.name), ['訂單', '商品明細', '商品彙總', '經銷商統計', '各日期統計']);
   assert.strictEqual(wb.getWorksheet('各日期統計').getRow(3).getCell(1).value, '未指定');
   assert.strictEqual(wb.getWorksheet('訂單').getRow(2).getCell(3).value, 'd03'); assert.strictEqual(wb.getWorksheet('訂單').getRow(1).getCell(4).value, '經銷商名稱');
-  assert.strictEqual(wb.getWorksheet('經銷商統計').getRow(4).getCell(1).value, '合計'); assert.ok(wb.getWorksheet('訂單').getRow(1).values.includes('完成時間'));
+  assert.strictEqual(wb.getWorksheet('經銷商統計').getRow(4).getCell(1).value, '合計'); assert.ok(wb.getWorksheet('訂單').getRow(1).values.includes('出貨時間')); assert.strictEqual(wb.getWorksheet('訂單').getRow(2).getCell(wb.getWorksheet('訂單').getRow(1).values.indexOf('狀態')).value, '訂單成立');
   console.log('ok - Excel 匯出（5 個工作表）', decodeURIComponent(r.headers['Content-Disposition']).slice(0, 80));
 
   // 後台 API 未登入一律 401
