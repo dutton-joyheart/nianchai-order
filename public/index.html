@@ -161,6 +161,26 @@ section>h2{font-size:22px;margin-bottom:12px;padding-bottom:6px;border-bottom:2p
   </section>
 </div>
 
+<div id="okm" class="okm hide" role="dialog" aria-modal="true" aria-labelledby="okt">
+  <div class="okbox">
+    <div class="okic" aria-hidden="true">✓</div>
+    <h2 id="okt">訂單已送出</h2>
+    <p class="okno">訂單編號<br><b id="okno"></b></p>
+    <p class="okhint">請截圖或記下訂單編號。<br>我們會再與您聯絡確認訂單內容與付款方式。</p>
+    <button type="button" id="okc" class="submit">查看訂單內容</button>
+  </div>
+</div>
+<style>
+.okm{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:20px;z-index:50}
+.okm.hide{display:none}
+.okbox{background:var(--card,#fff);border-radius:14px;max-width:340px;width:100%;padding:26px 22px 20px;text-align:center;box-shadow:0 10px 40px rgba(0,0,0,.25)}
+.okic{width:64px;height:64px;border-radius:50%;background:var(--ok,#2e7d32);color:#fff;font-size:38px;line-height:64px;margin:0 auto 10px;font-weight:700}
+.okbox h2{margin:0 0 10px;font-size:22px;color:var(--ok,#2e7d32)}
+.okno{margin:0 0 10px;font-size:14px;color:var(--mute,#666)}
+.okno b{display:inline-block;margin-top:4px;font-size:24px;color:var(--ink,#222);letter-spacing:.5px;user-select:all}
+.okhint{margin:0 0 16px;font-size:14px;line-height:1.6}
+.okbox .submit{width:100%}
+</style>
 <style>
 .bar{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:10px 16px calc(10px + env(safe-area-inset-bottom));display:flex;justify-content:space-between;align-items:center;gap:12px;z-index:5}
 .bar .n{font-size:13px;color:var(--mute)}
@@ -307,7 +327,8 @@ $("go").addEventListener("click",async()=>{
     if(i>=0)L.splice(i,3,"商品小計："+money(data.subtotal),"運費："+money(data.fee),"總計："+money(data.total));
     L.splice(1,0,"訂單編號："+data.orderNo);
     $("ono").textContent=data.orderNo;
-    $("txt").textContent=L.join("\n");$("result").classList.remove("hide");$("result").scrollIntoView({behavior:"smooth"});
+    $("txt").textContent=L.join("\n");$("result").classList.remove("hide");
+    $("okno").textContent=data.orderNo;$("okm").classList.remove("hide");$("okc").focus();
     $("go").classList.add("hide");
   }catch(_){
     $("err").textContent="網路連線失敗，訂單未送出，請檢查網路後再試，或來電訂購。";
@@ -321,6 +342,7 @@ $("cp").addEventListener("click",async()=>{
   catch(_){const r=document.createRange();r.selectNodeContents($("txt"));const s=getSelection();s.removeAllRanges();s.addRange(r);$("cpmsg").textContent="請長按或按 Ctrl+C 複製已選取的文字。"}
 });
 view();
+$("okc").addEventListener("click",()=>{$("okm").classList.add("hide");$("result").scrollIntoView({behavior:"smooth"})});
 fetch("/api/notice?d="+encodeURIComponent(DIST)).then(r=>r.ok?r.json():null).then(j=>{if(!j)return;if(j.text)$("notice").innerHTML=fmtNotice(j.text);if(j.dateStart&&j.dateEnd)setDates(j.dateStart,j.dateEnd)}).catch(()=>{});
 </script>
 </body>
