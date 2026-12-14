@@ -1,10 +1,10 @@
 # 年菜訂購單 — ER Diagram 與 Data Dictionary
 
-> 臨時案子，資料庫位於 Supabase 專案 happy-lamrim（課程網站專案）的獨立 schema `nianchai`。
-> 與 ERP（Dutton Digitalization Project）完全無關。專案結束時：先匯出訂單 Excel，再執行 `DROP SCHEMA nianchai CASCADE;` 並 `DROP ROLE nianchai_app;`。
+> 資料庫位於 ERP 的 Supabase 專案 Dutton Digitalization Project（ref: seqdgyytiuhnzrfkxxyy）的獨立 schema `nianchai`（2026-12-14 從 happy-lamrim 搬來），與 ERP 的 `public` 各表沒有關聯。若要結束本案：先匯出訂單 Excel，再執行 `DROP SCHEMA nianchai CASCADE;` 並 `DROP ROLE nianchai_app;`。
 > 任何 schema 修改都要同步更新本文件（GitHub `docs/er-and-data-dictionary.md` 與 Claude 專案文件 `claude/nianchai-er-and-data-dictionary.md` 兩份保持一致）。
 
 ## 變更紀錄
+- 2026-12-14：整個 `nianchai` schema（結構、RLS 政策、權限、資料）從 happy-lamrim 搬到 Dutton Digitalization Project；ERP 內 distributors 的欄位實體順序為 name、notice（內容不變）。為避免與搬移期間的訂單撞號，訂單序號往後跳 30（下一張為 0044）。
 - 2026-12-13：出貨流程。orders 新增 `picked_at`（撿貨完成）、`shipped_at`（已出貨），取代 `completed_at`（已移除；原「已完成」= 已出貨）；新增約束 shipped_at 不為空時 picked_at 也不得為空；新增 `shipment_photos`（物流單照片）。
 - 2026-12-09：建立 distributors、orders、order_items；預建 d01～d10。
 - 2026-12-11：新增經銷商 d11～d15（資料新增，schema 未變）。
