@@ -293,6 +293,8 @@ $("go").addEventListener("click",async()=>{
   L.push("","商品小計："+money(r.sub),"運費："+money(r.fee),"總計："+money(r.total));
   if(v("note"))L.push("","備註："+v("note"));
   const btn=$("go");btn.disabled=true;btn.textContent="送出中…";
+  // 超過 3 秒還沒回應：提示客人稍候，避免以為沒反應而關掉頁面或重複送出
+  const slow=setTimeout(()=>{btn.textContent="處理中，請稍候，不要關閉頁面…"},3000);
   try{
     const resp=await fetch("/api/order",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({
       d:DIST,ship:s,name:v("name"),phone:v("phone"),email:v("email"),same,rname:v("rname"),rphone:v("rphone"),
@@ -310,6 +312,7 @@ $("go").addEventListener("click",async()=>{
   }catch(_){
     $("err").textContent="網路連線失敗，訂單未送出，請檢查網路後再試，或來電訂購。";
   }finally{
+    clearTimeout(slow);
     btn.disabled=false;btn.textContent="送出訂單";
   }
 });

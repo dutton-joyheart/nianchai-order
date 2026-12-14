@@ -9,6 +9,7 @@
 
 ## 架構
 - 部署：Vercel（無框架）。`public/` 為靜態頁，`api/` 為 serverless functions，`vercel.json` 設 outputDirectory=public。
+- 函式區域固定在首爾 `icn1`（`vercel.json` 的 `regions`），與資料庫同區；`lib/db.js` 同時試 pooler 的 aws-0／aws-1 兩台主機，用先連上的（ERP 專案實際是 aws-0）。
 - **Vercel Hobby 方案每次部署最多 12 個函式**：所以後台 API 集中在 `api/a/[action].js`、出貨 API 集中在 `api/s/[action].js`，實際處理程式在 `lib/handlers/admin|ship/*.js`；`vercel.json` 把 `/api/admin/:action`、`/api/ship/:action` rewrite 過去，對外網址不變。新增 API 時請加進路由表，不要在 `api/` 下新增檔案。目前共 4 個函式（`npm test` 會檢查 ≤ 12）。
 - 瀏覽器不直接連 Supabase。所有讀寫經 `api/*`，以專用角色 `nianchai_app`（只能 SELECT distributors、SELECT/INSERT orders 與 order_items）連線。
 - 環境變數（只放 Vercel，不進 git）：`DATABASE_URL`（nianchai_app 的連線字串，走 pooler）、`ADMIN_PASSWORD`（≥8 字元，曉韻後台密碼）、`SHIP_PASSWORD`（≥8 字元，出貨人員共用密碼）、`SESSION_SECRET`（≥32 字元）。
