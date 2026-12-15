@@ -53,6 +53,10 @@ tr.det td{background:rgba(184,137,43,.06);vertical-align:top}
 .pay.monthly{border:1px solid var(--line);color:var(--mute)}
 .payrow{margin:0 0 8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .payrow input{padding:5px 8px;font-size:14px;width:220px}
+.pager{display:flex;gap:6px;align-items:center;justify-content:center;flex-wrap:wrap;margin:12px 0 4px;font-size:14px}
+.pager button{min-width:36px;padding:4px 10px}
+.pager button.cur{background:var(--red);color:#fff;border-color:var(--red)}
+.pager select{padding:3px 6px}
 .anote{font-size:12px;color:#6b4500;background:#fff4d6;border-radius:6px;padding:0 6px;white-space:nowrap}
 .nbox{margin:0 0 10px;padding:8px 10px;background:#fffaf0;border:1px solid #f0dfb5;border-radius:8px}
 .nbox textarea{width:100%;min-height:60px;font-size:14px;padding:6px 8px;box-sizing:border-box;resize:vertical}
@@ -119,6 +123,7 @@ td.ed{padding:10px 8px 14px}
   </div>
   <div class="card">
     <div class="scroll"><table id="ot"></table></div>
+    <div class="pager" id="pager"></div>
   </div>
 </section>
 
@@ -255,14 +260,36 @@ async function oLoad(){
   const cn={new:0,picked:0,shipped:0};j.orders.forEach(o=>cn[stOf(o)]++);
   const up=j.orders.filter(o=>o.pay==="unpaid");
   $("cnt").textContent+=$("fd").value==="deleted"?"":`；訂單成立 ${cn.new}、撿貨完成 ${cn.picked}、已出貨 ${cn.shipped}；未付款 ${up.length} 筆 ${money(up.reduce((a,o)=>a+o.total,0))}`;
-  const del=$("fd").value==="deleted";
-  const ids=new Set(j.orders.map(o=>String(o.id)));[...SEL].forEach(i=>{if(del||!ids.has(i))SEL.delete(i)});
-  $("ot").innerHTML='<tr><th class="ck">'+(del||!j.orders.length?'':'<input type="checkbox" id="selall" title="全選" aria-label="全選">')+'</th><th>編號</th><th>下單時間</th><th>到貨日期</th><th>經銷商</th><th>訂購人</th><th>取貨</th><th>狀態</th><th>付款</th><th class="n">總計</th></tr>'+
-    (j.orders.length?j.orders.map(o=>`<tr class="o${o.shipped_at?" isdone":""}" data-i="${o.id}"><td class="ck">${del?"":`<input type="checkbox" class="sel" data-id="${o.id}"${SEL.has(String(o.id))?" checked":""} aria-label="勾選 ${esc(o.order_no)}">`}</td><td>${esc(o.order_no)}${o.admin_note?`<br><span class="anote" title="${esc(o.admin_note)}">📝 ${esc(o.admin_note.length>12?o.admin_note.slice(0,12)+"…":o.admin_note)}</span>`:""}</td><td>${tw(o.created_at)}</td><td>${o.want_date?esc(fmtD(o.want_date)):'<span class="muted">未指定</span>'}</td><td><span class="tag">${esc(lab(o.distributor_code))}</span></td><td>${esc(o.orderer_name)}<br><span class="muted">${esc(o.orderer_phone)}</span></td><td>${esc(o.ship_method)}</td><td>${stTag(o)}</td><td>${payTag(o)}</td><td class="n">${money(o.total)}</td></tr>`).join(""):'<tr><td colspan="10" class="muted">沒有符合的訂單</td></tr>');
-  selSync();
+  LAST=j;renderList();
   window._orders=Object.fromEntries(j.orders.map(o=>[o.id,o]));
   window._range=j.range;
 }
+// 分頁：每頁 PSIZE 筆（預設 50）；換篩選回第 1 頁，改狀態等重新讀取時留在原頁
+let LAST=null,PAGE=1,PSIZE=50;
+function renderList(){
+  const j=LAST;if(!j)return;
+  const del=$("fd").value==="deleted";
+  const ids=new Set(j.orders.map(o=>String(o.id)));[...SEL].forEach(i=>{if(del||!ids.has(i))SEL.delete(i)});
+  $("ot").innerHTML='<tr><th class="ck">'+(del||!j.orders.length?'':'<input type="checkbox" id="selall" title="全選本頁" aria-label="全選本頁">')+'</th><th>編號</th><th>下單時間</th><th>到貨日期</th><th>經銷商</th><th>訂購人</th><th>取貨</th><th>狀態</th><th>付款</th><th class="n">總計</th></tr>'+
+    (j.orders.length?pageRows(j.orders).map(o=>`<tr class="o${o.shipped_at?" isdone":""}" data-i="${o.id}"><td class="ck">${del?"":`<input type="checkbox" class="sel" data-id="${o.id}"${SEL.has(String(o.id))?" checked":""} aria-label="勾選 ${esc(o.order_no)}">`}</td><td>${esc(o.order_no)}${o.admin_note?`<br><span class="anote" title="${esc(o.admin_note)}">📝 ${esc(o.admin_note.length>12?o.admin_note.slice(0,12)+"…":o.admin_note)}</span>`:""}</td><td>${tw(o.created_at)}</td><td>${o.want_date?esc(fmtD(o.want_date)):'<span class="muted">未指定</span>'}</td><td><span class="tag">${esc(lab(o.distributor_code))}</span></td><td>${esc(o.orderer_name)}<br><span class="muted">${esc(o.orderer_phone)}</span></td><td>${esc(o.ship_method)}</td><td>${stTag(o)}</td><td>${payTag(o)}</td><td class="n">${money(o.total)}</td></tr>`).join(""):'<tr><td colspan="10" class="muted">沒有符合的訂單</td></tr>');
+  selSync();pagerSync(j.orders.length);
+}
+function pageRows(list){
+  if(!PSIZE)return list;
+  const pages=Math.max(1,Math.ceil(list.length/PSIZE));if(PAGE>pages)PAGE=pages;if(PAGE<1)PAGE=1;
+  return list.slice((PAGE-1)*PSIZE,PAGE*PSIZE);
+}
+function pagerSync(n){
+  const pages=PSIZE?Math.max(1,Math.ceil(n/PSIZE)):1;
+  let nums=[];for(let i=1;i<=pages;i++)if(i===1||i===pages||Math.abs(i-PAGE)<=2)nums.push(i);
+  let h="";nums.forEach((i,k)=>{if(k&&i-nums[k-1]>1)h+='<span class="muted">…</span>';h+=`<button type="button" class="ghost small${i===PAGE?" cur":""}" data-pg="${i}"${i===PAGE?' aria-current="page"':""}>${i}</button>`});
+  const from=n?(PSIZE?(PAGE-1)*PSIZE+1:1):0,to=PSIZE?Math.min(n,PAGE*PSIZE):n;
+  $("pager").innerHTML=(pages>1?`<button type="button" class="ghost small" data-pg="${PAGE-1}"${PAGE<=1?" disabled":""}>上一頁</button>${h}<button type="button" class="ghost small" data-pg="${PAGE+1}"${PAGE>=pages?" disabled":""}>下一頁</button>`:"")+
+    `<span class="muted">第 ${from}–${to} 筆，共 ${n} 筆　每頁</span><select id="psize" aria-label="每頁筆數">${[20,50,100,0].map(v=>`<option value="${v}"${v===PSIZE?" selected":""}>${v||"全部"}</option>`).join("")}</select>`;
+}
+$("pager").addEventListener("click",e=>{const b=e.target.closest("button[data-pg]");if(!b||b.disabled)return;PAGE=Number(b.dataset.pg);renderList();$("ot").scrollIntoView({block:"start"})});
+$("pager").addEventListener("change",e=>{if(e.target.id!=="psize")return;PSIZE=Number(e.target.value);try{localStorage.setItem("nc_psize",PSIZE)}catch(_){}PAGE=1;renderList()});
+try{const v=Number(localStorage.getItem("nc_psize"));if([20,50,100,0].includes(v)&&localStorage.getItem("nc_psize")!==null)PSIZE=v}catch(_){}
 $("ot").addEventListener("click",async e=>{
   const cb=e.target.closest("input[type=checkbox]");
   if(cb||e.target.closest("td.ck")){
@@ -348,7 +375,7 @@ $("ot").addEventListener("click",async e=>{
   tr.after(d);
 });
 // 換篩選／搜尋時清掉勾選，避免印到畫面上看不到的訂單
-const reload=()=>{SEL.clear();oLoad().catch(()=>{})};
+const reload=()=>{SEL.clear();PAGE=1;oLoad().catch(()=>{})};
 $("fs").onclick=reload;
 $("fd").onchange=reload;
 $("fst").onchange=reload;
