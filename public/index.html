@@ -34,6 +34,7 @@ section>h2{font-size:22px;margin-bottom:12px;padding-bottom:6px;border-bottom:2p
   <p id="hdr">冷凍年菜訂購單 ｜ 2027/1/18–1/27 陸續出貨</p>
 </header>
 <div class="wrap">
+  <div class="dbanner hide" id="dbanner"></div>
   <div class="notice" id="notice">
     <b>線上訂購：</b>送出訂單後，我們會再與您聯絡確認訂單內容與付款方式。本網站不線上收款。<br>
     電話訂購：03-5836988 ／ 03-6027489 ／ 0933-836508
@@ -46,7 +47,10 @@ section>h2{font-size:22px;margin-bottom:12px;padding-bottom:6px;border-bottom:2p
   .item.on{border-color:var(--red);box-shadow:0 0 0 1px var(--red)}
   .item .top{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
   .item h3{font-size:17px;line-height:1.35}
-  .price{font-weight:700;color:var(--red);white-space:nowrap;font-variant-numeric:tabular-nums}
+  .price{font-weight:700;color:var(--red);white-space:nowrap;font-variant-numeric:tabular-nums;text-align:right}
+  .price s{display:block;font-weight:400;font-size:12px;color:var(--mute)}
+  .price small{font-weight:400;font-size:12px}
+  .dbanner{background:var(--red);color:#fff;border-radius:10px;padding:10px 14px;margin:14px 0 12px;font-weight:700;text-align:center}
   .desc{font-size:13px;color:var(--mute);margin:0}
   .tags{display:flex;gap:6px;flex-wrap:wrap}
   .tag{font-size:12px;padding:1px 8px;border-radius:99px;border:1px solid var(--ok);color:var(--ok)}
@@ -231,7 +235,7 @@ function card(it){
   items[it.id]=it;qty[it.id]=0;
   const d=document.createElement("div");d.className="item"+(it.set?" set":"");d.id="c-"+it.id;
   const tag=it.tag||"全素";
-  d.innerHTML=`<div class="top"><h3>${it.n}</h3><span class="price">NT$ ${it.p.toLocaleString()}</span></div>
+  d.innerHTML=`<div class="top"><h3>${it.n}</h3><span class="price" data-pid="${it.id}">NT$ ${it.p.toLocaleString()}</span></div>
   <div class="tags"><span class="tag${tag==="奶素"?" milk":""}">${tag}</span></div>
   ${it.l?`<ol>${it.l.map(x=>`<li>${x}</li>`).join("")}</ol>`:`<p class="desc">${it.d||""}</p>`}
   <div class="qty"><button type="button" aria-label="減少 ${it.n}" data-id="${it.id}" data-d="-1">−</button><output id="q-${it.id}">0</output><button type="button" aria-label="增加 ${it.n}" data-id="${it.id}" data-d="1">＋</button></div>`;
@@ -259,6 +263,12 @@ function price(home,sub){
   if(!DISC)return plain;
   const amt=Math.round(sub*(100-DISC)/100),after=sub-amt,fee=home&&after>0&&after<=1800?225:0;
   return after+fee<=plain.total?{disc:DISC,amt,fee,total:after+fee}:plain;
+}
+// 有經銷商折扣時：每項商品顯示原價（刪除線）與折扣後單價；頁首顯示優惠橫幅
+function showDisc(){
+  $("dbanner").textContent=`本頁訂購享 ${DISC} 折優惠，以下價格已顯示折扣後金額`;$("dbanner").classList.remove("hide");
+  document.querySelectorAll(".price[data-pid]").forEach(el=>{const it=items[el.dataset.pid];if(!it)return;
+    el.innerHTML=`<s>原價 NT$ ${it.p.toLocaleString()}</s>NT$ ${Math.round(it.p*DISC/100).toLocaleString()} <small>(${DISC}折)</small>`});
 }
 function calc(){
   const sel=Object.keys(qty).filter(k=>qty[k]>0);
@@ -357,7 +367,7 @@ $("cp").addEventListener("click",async()=>{
 });
 view();
 $("okc").addEventListener("click",()=>{$("okm").classList.add("hide");$("result").scrollIntoView({behavior:"smooth"})});
-fetch("/api/notice?d="+encodeURIComponent(DIST)).then(r=>r.ok?r.json():null).then(j=>{if(!j)return;if(j.text)$("notice").innerHTML=fmtNotice(j.text);if(j.dateStart&&j.dateEnd)setDates(j.dateStart,j.dateEnd);if(Number.isInteger(j.discount)&&j.discount>=50&&j.discount<=99){DISC=j.discount;calc()}}).catch(()=>{});
+fetch("/api/notice?d="+encodeURIComponent(DIST)).then(r=>r.ok?r.json():null).then(j=>{if(!j)return;if(j.text)$("notice").innerHTML=fmtNotice(j.text);if(j.dateStart&&j.dateEnd)setDates(j.dateStart,j.dateEnd);if(Number.isInteger(j.discount)&&j.discount>=50&&j.discount<=99){DISC=j.discount;showDisc();calc()}}).catch(()=>{});
 </script>
 </body>
 </html>
