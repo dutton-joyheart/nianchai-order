@@ -37,6 +37,12 @@
 - 工作人員不能退回狀態；後台訂單明細可設為任一狀態（`POST /api/admin/status {id, status: new|picked|shipped}`）、看照片（`/api/admin/photo?id=`）。`/api/admin/complete` 為舊介面相容。
 - 前端函式庫放在 `public/vendor/`（qrcode-generator MIT、jsQR Apache-2.0，授權見 LICENSES.txt）。
 
+## 付款狀態（2026-12-15）
+- 付款和出貨是兩條獨立的狀態，**付款不擋出貨**。`orders.paid_at`（已付款時間）＋`pay_note`（備註）；`distributors.monthly`＝月結經銷商。
+- 顯示規則：paid_at 有值＝已付款；否則經銷商月結＝月結；其餘（含直接下單）＝未付款。SQL 寫在 `admin-query.js` 的 `PAY_SQL`，出貨頁的查詢（`lib/ship.js`）也用同一規則。
+- 只有後台能改：訂單明細「標記已付款／改回未付款／儲存備註」、列表勾選後「標記已付款（n）」→ `POST /api/admin/paid { ids, paid?, note? }`；月結在「設定」頁勾選，和名稱一起存（`POST /api/admin/distributors { names, monthly }`）。
+- 出貨頁對未付款只顯示黃色提醒；出貨單不印付款狀態。實收金額／折扣尚未做（Brandon 另外討論）。經銷商月結對帳留到 ERP。
+
 ## 測試
 `npm test`（單元、API、Excel、刪除、出貨，全部使用假資料庫）。
 

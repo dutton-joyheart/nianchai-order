@@ -4,6 +4,7 @@
 > 任何 schema 修改都要同步更新本文件（GitHub `docs/er-and-data-dictionary.md` 與 Claude 專案文件 `claude/nianchai-er-and-data-dictionary.md` 兩份保持一致）。
 
 ## 變更紀錄
+- 2026-12-15：付款狀態。orders 新增 `paid_at`（已付款時間）、`pay_note`（付款備註，最多 100 字）；distributors 新增 `monthly`（月結經銷商）；新增 paid_at 索引；`nianchai_app` 新增這三個欄位的 UPDATE 權限。付款與出貨狀態互不影響，不擋出貨。
 - 2026-12-14：整個 `nianchai` schema（結構、RLS 政策、權限、資料）從 happy-lamrim 搬到 Dutton Digitalization Project；ERP 內 distributors 的欄位實體順序為 name、notice（內容不變）。為避免與搬移期間的訂單撞號，訂單序號往後跳 30（下一張為 0044）。
 - 2026-12-13：出貨流程。orders 新增 `picked_at`（撿貨完成）、`shipped_at`（已出貨），取代 `completed_at`（已移除；原「已完成」= 已出貨）；新增約束 shipped_at 不為空時 picked_at 也不得為空；新增 `shipment_photos`（物流單照片）。
 - 2026-12-09：建立 distributors、orders、order_items；預建 d01～d10。
@@ -31,6 +32,7 @@ erDiagram
     timestamptz created_at
     text name "nullable，實際名稱"
     text notice "nullable，空值 = 用預設說明"
+    boolean monthly "月結經銷商，預設 false"
   }
   orders {
     bigint id PK
@@ -58,6 +60,8 @@ erDiagram
     timestamptz deleted_at "nullable，標記刪除"
     timestamptz picked_at "nullable，撿貨完成時間"
     timestamptz shipped_at "nullable，出貨時間"
+    timestamptz paid_at "nullable，已付款時間"
+    text pay_note "nullable，付款備註"
   }
   order_items {
     bigint id PK
@@ -101,6 +105,7 @@ erDiagram
 | is_active | boolean | 是否啟用；停用後該代碼的訂單歸「直接下單」 |
 | created_at | timestamptz | 建立時間 |
 | notice | text | 訂購頁上方說明文字（最多 1000 字）；空值 = 顯示預設說明（settings.default_notice）。支援換行，`**文字**` 顯示為紅色粗體 |
+| monthly | boolean | 是否為月結經銷商（預設 false）。月結經銷商的訂單在未標記已付款時，付款狀態顯示「月結」，不算未收款，出貨頁也不提醒。曉韻在後台「設定」勾選 |
 
 ### nianchai.orders（訂單）
 | 欄位 | 型別 | 說明 |
@@ -123,6 +128,8 @@ erDiagram
 | created_at | timestamptz | 下單時間 |
 | picked_at | timestamptz | 撿貨完成時間；空值 = 尚未撿貨 |
 | shipped_at | timestamptz | 出貨時間（自取為取貨時間）；空值 = 尚未出貨。不為空時 picked_at 也必須不為空（直接出貨時兩者同時寫入） |
+| paid_at | timestamptz | 標記已付款的時間；空值 = 未付款（或月結）。只有後台能改；已付款再標記一次會保留原時間；可改回未付款（設回空值）。不影響出貨 |
+| pay_note | text | 付款備註（最多 100 字，例：匯款末五碼、現金），可空白 |
 | deleted_at | timestamptz | 後台刪除的時間；空值 = 有效訂單。已刪除的訂單不進列表、統計、匯出，可復原（設回空值）。不做實體刪除 |
 
 ### nianchai.order_items（訂單明細）
@@ -135,6 +142,8 @@ erDiagram
 | unit_price | integer | 下單當時的單價（快照） |
 | qty | integer | 數量 1~99 |
 | line_total | integer | 小計 = unit_price × qty |
+
+付款狀態由 paid_at 與經銷商 monthly 推得：paid_at 有值 = 已付款；否則經銷商為月結 = 月結；其餘（含直接下單）= 未付款。出貨頁對「未付款」只顯示提醒，不擋出貨。
 
 訂單狀態由 picked_at / shipped_at 推得：兩者皆空 = 訂單成立；picked_at 有值、shipped_at 空 = 撿貨完成；shipped_at 有值 = 已出貨。出貨人員只能往前推進（API 以條件式更新，重複送出只記一次）；後台可設為任一狀態。
 
@@ -172,5 +181,5 @@ erDiagram
 
 ## 存取控制
 - schema 不開放給 PostgREST（anon / authenticated 無 usage 權限）。
-- 唯一使用者：資料庫角色 `nianchai_app`（Vercel 伺服器端使用）：SELECT distributors，且只能 UPDATE 其 `name`、`notice` 欄位；SELECT/UPDATE settings；SELECT/INSERT orders、order_items、login_attempts、shipment_photos；只能 UPDATE orders 的 `deleted_at`、`picked_at`、`shipped_at`、`want_date` 欄位；沒有 DELETE 權限；對 `public` 的任何表無權限；已開 RLS。
+- 唯一使用者：資料庫角色 `nianchai_app`（Vercel 伺服器端使用）：SELECT distributors，且只能 UPDATE 其 `name`、`notice`、`monthly` 欄位；SELECT/UPDATE settings；SELECT/INSERT orders、order_items、login_attempts、shipment_photos；只能 UPDATE orders 的 `deleted_at`、`picked_at`、`shipped_at`、`want_date`、`paid_at`、`pay_note` 欄位；沒有 DELETE 權限；對 `public` 的任何表無權限；已開 RLS。
 - 瀏覽器不直接連 Supabase，所有讀寫經由 Vercel API；刪除／復原、修改說明文字須後台登入；公開 API 只有下單（`/api/order`）與讀取說明（`/api/notice`）。

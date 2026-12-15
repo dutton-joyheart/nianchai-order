@@ -13,6 +13,7 @@ const H = {
   distributors: require('../../lib/handlers/admin/distributors'),
   settings: require('../../lib/handlers/admin/settings'),
   'want-date': require('../../lib/handlers/admin/want-date'),
+  paid: require('../../lib/handlers/admin/paid'),
 };
 module.exports = (req, res) => {
   const a = String((req.query && req.query.action) || '');

@@ -256,6 +256,8 @@ async function handleCode(text){
 
 function render(justDone){
   const o=cur.order,st=stateOf(o),warns=[];
+  // 未付款只提醒，不擋出貨（月結經銷商的訂單不提醒）
+  if(!o.deleted_at&&o.pay==="unpaid")warns.push("這張訂單尚未付款（僅提醒，仍可照常"+(o.ship_method==="自取"?"取貨":"出貨")+"）");
   if(cur.printedDate&&o.want_date&&cur.printedDate!==o.want_date)warns.push(`到貨日期已改為 ${fmtD(o.want_date)}，紙本印的是 ${fmtD(cur.printedDate)}`);
   let act="",cls,big,sub="";
   if(justDone){

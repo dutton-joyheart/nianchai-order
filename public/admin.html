@@ -47,6 +47,12 @@ tr.det td{background:rgba(184,137,43,.06);vertical-align:top}
 .st{display:inline-block;font-size:12px;padding:0 8px;border-radius:99px;white-space:nowrap}
 .st.done{background:var(--ok);color:#fff}
 .st.picked{background:#1d5fa8;color:#fff}
+.pay{display:inline-block;font-size:12px;padding:0 8px;border-radius:99px;white-space:nowrap}
+.pay.unpaid{background:#f6d365;color:#5a3d00}
+.pay.paid{background:var(--ok);color:#fff}
+.pay.monthly{border:1px solid var(--line);color:var(--mute)}
+.payrow{margin:0 0 8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.payrow input{padding:5px 8px;font-size:14px;width:220px}
 .sbtn{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
 .sbtn button{border:0;border-radius:0;background:transparent;color:var(--ink);font-size:14px;padding:6px 12px;border-right:1px solid var(--line)}
 .sbtn button:last-child{border-right:0}
@@ -99,10 +105,12 @@ td.ed{padding:10px 8px 14px}
       <select id="fd" aria-label="經銷商"></select>
       <select id="fw" aria-label="到貨日期"></select>
       <select id="fst" aria-label="訂單狀態"><option value="">全部狀態</option><option value="new">訂單成立</option><option value="picked">撿貨完成</option><option value="shipped">已出貨</option></select>
+      <select id="fpay" aria-label="付款狀態"><option value="">全部付款</option><option value="unpaid">未付款</option><option value="paid">已付款</option><option value="monthly">月結</option></select>
       <input type="search" id="fq" placeholder="搜尋姓名／電話／訂單編號" style="flex:1;min-width:180px">
       <button id="fs" type="button">查詢</button>
       <button id="fx" type="button" class="ghost">匯出 Excel</button>
       <button id="fp" type="button" class="ghost" disabled>列印（請先勾選訂單）</button>
+      <button id="fpm" type="button" class="ghost" disabled>標記已付款</button>
     </div>
     <p class="muted" id="cnt" style="margin:8px 0 0"></p>
   </div>
@@ -154,7 +162,7 @@ td.ed{padding:10px 8px 14px}
   <div class="card">
     <h2>經銷商 <span class="muted">（名稱只在後台與 Excel 顯示，客戶看不到）</span></h2>
     <div class="scroll"><table id="dt"></table></div>
-    <div class="row" style="margin-top:10px"><button type="button" id="dsave">儲存名稱</button><span class="muted" id="dmsg"></span></div>
+    <div class="row" style="margin-top:10px"><button type="button" id="dsave">儲存名稱與月結設定</button><span class="muted" id="dmsg"></span></div>
   </div>
 </section>
 </div>
@@ -190,6 +198,9 @@ function wdOptions(cur){
 const stOf=o=>o.shipped_at?"shipped":o.picked_at?"picked":"new";
 const stLabel=(o,s=stOf(o))=>({new:"訂單成立",picked:"撿貨完成",shipped:o.ship_method==="自取"?"已取貨":"已出貨"})[s];
 const stTag=o=>o.deleted_at?'<span class="st open">已刪除</span>':`<span class="st ${({new:"open",picked:"picked",shipped:"done"})[stOf(o)]}">${stLabel(o)}</span>`;
+// 付款：已付款／未付款／月結（月結＝經銷商設為月結且未標記已付款）
+const PAYL={paid:"已付款",unpaid:"未付款",monthly:"月結"};
+const payTag=o=>o.deleted_at?"":`<span class="pay ${o.pay}">${PAYL[o.pay]||""}${o.pay==="paid"&&o.paid_at?" "+tw(o.paid_at).split(" ")[0]:""}</span>`;
 const post=(p,b)=>api(p,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b)});
 
 async function api(path,opt){
@@ -228,7 +239,7 @@ function fillSelect(el,html){const k=el.value;el.innerHTML=html;if(k&&[...el.opt
 
 // ── ① 訂單 ──
 const SEL=new Set(); // 勾選要列印的訂單 id（字串；資料庫 bigint 經 API 傳回是字串）
-const oqs=()=>new URLSearchParams({d:$("fd").value,q:$("fq").value.trim(),s:$("fd").value==="deleted"?"":$("fst").value,w:$("fw").value}).toString();
+const oqs=()=>new URLSearchParams({d:$("fd").value,q:$("fq").value.trim(),s:$("fd").value==="deleted"?"":$("fst").value,w:$("fw").value,p:$("fd").value==="deleted"?"":$("fpay").value}).toString();
 async function oLoad(){
   const r=await api("/api/admin/data?"+oqs());
   if(!r.ok){$("cnt").textContent="讀取失敗，請重新整理";return}
@@ -237,13 +248,14 @@ async function oLoad(){
   fillSelect($("fw"),dateOptions(j.range,j.byDate,"全部日期"));
   const sum=j.orders.reduce((a,o)=>a+o.total,0);
   $("cnt").textContent=`符合 ${j.orders.length} 筆，合計 ${money(sum)}`+(j.orders.length>=3000?"（僅顯示最新 3000 筆）":"")+($("fd").value==="deleted"?"（已刪除的訂單）":"");
-  $("fst").disabled=$("fd").value==="deleted";
+  $("fst").disabled=$("fpay").disabled=$("fd").value==="deleted";
   const cn={new:0,picked:0,shipped:0};j.orders.forEach(o=>cn[stOf(o)]++);
-  $("cnt").textContent+=$("fd").value==="deleted"?"":`；訂單成立 ${cn.new}、撿貨完成 ${cn.picked}、已出貨 ${cn.shipped}`;
+  const up=j.orders.filter(o=>o.pay==="unpaid");
+  $("cnt").textContent+=$("fd").value==="deleted"?"":`；訂單成立 ${cn.new}、撿貨完成 ${cn.picked}、已出貨 ${cn.shipped}；未付款 ${up.length} 筆 ${money(up.reduce((a,o)=>a+o.total,0))}`;
   const del=$("fd").value==="deleted";
   const ids=new Set(j.orders.map(o=>String(o.id)));[...SEL].forEach(i=>{if(del||!ids.has(i))SEL.delete(i)});
-  $("ot").innerHTML='<tr><th class="ck">'+(del||!j.orders.length?'':'<input type="checkbox" id="selall" title="全選" aria-label="全選">')+'</th><th>編號</th><th>下單時間</th><th>到貨日期</th><th>經銷商</th><th>訂購人</th><th>取貨</th><th>狀態</th><th class="n">總計</th></tr>'+
-    (j.orders.length?j.orders.map(o=>`<tr class="o${o.shipped_at?" isdone":""}" data-i="${o.id}"><td class="ck">${del?"":`<input type="checkbox" class="sel" data-id="${o.id}"${SEL.has(String(o.id))?" checked":""} aria-label="勾選 ${esc(o.order_no)}">`}</td><td>${esc(o.order_no)}</td><td>${tw(o.created_at)}</td><td>${o.want_date?esc(fmtD(o.want_date)):'<span class="muted">未指定</span>'}</td><td><span class="tag">${esc(lab(o.distributor_code))}</span></td><td>${esc(o.orderer_name)}<br><span class="muted">${esc(o.orderer_phone)}</span></td><td>${esc(o.ship_method)}</td><td>${stTag(o)}</td><td class="n">${money(o.total)}</td></tr>`).join(""):'<tr><td colspan="9" class="muted">沒有符合的訂單</td></tr>');
+  $("ot").innerHTML='<tr><th class="ck">'+(del||!j.orders.length?'':'<input type="checkbox" id="selall" title="全選" aria-label="全選">')+'</th><th>編號</th><th>下單時間</th><th>到貨日期</th><th>經銷商</th><th>訂購人</th><th>取貨</th><th>狀態</th><th>付款</th><th class="n">總計</th></tr>'+
+    (j.orders.length?j.orders.map(o=>`<tr class="o${o.shipped_at?" isdone":""}" data-i="${o.id}"><td class="ck">${del?"":`<input type="checkbox" class="sel" data-id="${o.id}"${SEL.has(String(o.id))?" checked":""} aria-label="勾選 ${esc(o.order_no)}">`}</td><td>${esc(o.order_no)}</td><td>${tw(o.created_at)}</td><td>${o.want_date?esc(fmtD(o.want_date)):'<span class="muted">未指定</span>'}</td><td><span class="tag">${esc(lab(o.distributor_code))}</span></td><td>${esc(o.orderer_name)}<br><span class="muted">${esc(o.orderer_phone)}</span></td><td>${esc(o.ship_method)}</td><td>${stTag(o)}</td><td>${payTag(o)}</td><td class="n">${money(o.total)}</td></tr>`).join(""):'<tr><td colspan="10" class="muted">沒有符合的訂單</td></tr>');
   selSync();
   window._orders=Object.fromEntries(j.orders.map(o=>[o.id,o]));
   window._range=j.range;
@@ -275,7 +287,10 @@ $("ot").addEventListener("click",async e=>{
         if(!v){msg.textContent="請選擇日期";b.disabled=false;return}
         if(v===(window._orders[id]||{}).want_date){msg.textContent="日期沒有變更";b.disabled=false;return}
       }
-      const r=act==="wdate"
+      const pn=()=>document.querySelector(`input[data-pn="${id}"]`).value;
+      const r=act.startsWith("pay")
+        ?await post("/api/admin/paid",act==="paynote"?{ids:[id],note:pn()}:act==="pay:1"?{ids:[id],paid:true,note:pn()}:{ids:[id],paid:false})
+        :act==="wdate"
         ?await post("/api/admin/want-date",{id,date:document.querySelector(`select[data-wd="${id}"]`).value})
         :act.startsWith("st:")
         ?await post("/api/admin/status",{id,status:act.slice(3)})
@@ -283,7 +298,7 @@ $("ot").addEventListener("click",async e=>{
       const j=await r.json().catch(()=>({}));
       if(!r.ok){msg.textContent=j.error||"操作失敗";b.disabled=false;return}
       await oLoad();
-      if(act.startsWith("st:")||act==="wdate"){const tr=document.querySelector(`#ot tr.o[data-i="${id}"]`);if(tr)tr.click()}
+      if(act.startsWith("st:")||act==="wdate"||act.startsWith("pay")){const tr=document.querySelector(`#ot tr.o[data-i="${id}"]`);if(tr)tr.click()}
     }catch(_){b.disabled=false}
     return;
   }
@@ -298,7 +313,7 @@ $("ot").addEventListener("click",async e=>{
   const addr=o.ship_method==="快遞宅配"?`${esc(o.zip)} ${esc(o.address)}`:
     o.ship_method==="7-11 冷凍交貨便"?`門市① ${esc(o.store1_name)}（${esc(o.store1_no)}）`+(o.store2_name?`；備選② ${esc(o.store2_name)}（${esc(o.store2_no)}）`:""):"自取（711 星都心門市門口）";
   const d=document.createElement("tr");d.className="det";
-  d.innerHTML=`<td colspan="9"><div class="kv">
+  d.innerHTML=`<td colspan="10"><div class="kv">
     <div><span>下單時間</span> ${twFull(o.created_at)}</div>
     <div><span>訂購人</span> ${esc(o.orderer_name)} ${esc(o.orderer_phone)} ${esc(o.orderer_email||"")}</div>
     <div><span>收件人</span> ${o.receiver_same?"同訂購人":esc(o.receiver_name)+" "+esc(o.receiver_phone)}</div>
@@ -309,6 +324,10 @@ $("ot").addEventListener("click",async e=>{
     ${o.picked_at?`<div><span>撿貨時間</span> ${twFull(o.picked_at)}</div>`:""}
     ${o.shipped_at?`<div><span>${o.ship_method==="自取"?"取貨":"出貨"}時間</span> ${twFull(o.shipped_at)}</div>`:""}</div>
     ${o.photos&&o.photos.length?`<div class="muted">物流單照片（${o.photos.length} 張，點開看大圖）</div><div class="ph">${o.photos.map(pid=>`<a href="/api/admin/photo?id=${pid}" target="_blank" rel="noopener"><img src="/api/admin/photo?id=${pid}" alt="物流單照片" loading="lazy"></a>`).join("")}</div>`:""}
+    ${o.deleted_at?"":`<div class="payrow"><span class="muted">付款</span> ${payTag(o)}${o.paid_at?`<span class="muted">${twFull(o.paid_at)}</span>`:""}
+      ${o.pay==="paid"?`<button type="button" class="ghost small" data-act="pay:0" data-id="${o.id}">改回未付款</button>`:`<button type="button" class="small" data-act="pay:1" data-id="${o.id}">標記已付款</button>`}
+      <input type="text" data-pn="${o.id}" value="${esc(o.pay_note||"")}" maxlength="100" placeholder="付款備註（例：匯款末五碼、現金）">
+      <button type="button" class="ghost small" data-act="paynote" data-id="${o.id}">儲存備註</button><span class="muted" data-msg></span></div>`}
     ${o.deleted_at?"":`<div class="row" style="margin:0 0 8px"><span class="muted">修改到貨日期</span>
       <select data-wd="${o.id}" style="padding:5px 8px;font-size:14px">${wdOptions(o.want_date)}</select>
       <button type="button" class="ghost small" data-act="wdate" data-id="${o.id}">更新日期</button><span class="muted" data-msg></span></div>`}
@@ -326,14 +345,27 @@ $("fs").onclick=reload;
 $("fd").onchange=reload;
 $("fst").onchange=reload;
 $("fw").onchange=reload;
+$("fpay").onchange=reload;
 $("fq").addEventListener("keydown",e=>{if(e.key==="Enter")reload()});
 $("fx").onclick=()=>{location.href="/api/admin/export?"+oqs()};
 $("fp").onclick=()=>{if(SEL.size)printIds([...SEL])};
+$("fpm").onclick=async()=>{
+  if(!SEL.size)return;
+  const n=SEL.size,b=$("fpm");b.disabled=true;
+  try{
+    const r=await post("/api/admin/paid",{ids:[...SEL].map(Number),paid:true});
+    const j=await r.json().catch(()=>({}));
+    if(!r.ok){$("cnt").textContent=j.error||"標記失敗";b.disabled=false;return}
+    SEL.clear();await oLoad();
+    $("cnt").textContent=`已將 ${j.updated} 筆標記為已付款。`+$("cnt").textContent;
+  }catch(_){b.disabled=false}
+};
 function printIds(ids){window.open("/print.html?ids="+ids.join(","),"_blank")}
 function selSync(){
   const n=SEL.size,fp=$("fp");
   fp.disabled=!n;fp.textContent=n?`列印勾選（${n}）`:"列印（請先勾選訂單）";
   fp.title=n?"":"請先勾選要列印的訂單";
+  const fpm=$("fpm");fpm.disabled=!n;fpm.textContent=n?`標記已付款（${n}）`:"標記已付款";fpm.title=n?"已付款的訂單會保留原本的付款時間":"請先勾選訂單";
   const boxes=[...document.querySelectorAll("#ot input.sel")],all=$("selall");
   if(all){const c=boxes.filter(x=>x.checked).length;all.checked=!!boxes.length&&c===boxes.length;all.indeterminate=c>0&&c<boxes.length}
 }
@@ -352,10 +384,11 @@ async function rLoad(){
       :'<tr><td colspan="7" class="muted">目前沒有訂單</td></tr>');
   const tot=j.byDistributor.reduce((a,x)=>({o:a.o+x.orders,m:a.m+x.amount}),{o:0,m:0});
   const active=j.byDistributor.filter(x=>x.code&&x.orders>0).length;
-  $("kpi").innerHTML=`<div><span class="muted">有效訂單</span><b>${tot.o} 筆</b></div><div><span class="muted">含運總額</span><b>${money(tot.m)}</b></div><div><span class="muted">有訂單的經銷商</span><b>${active} 家</b></div>`;
-  $("bd").innerHTML='<tr><th>經銷商</th><th class="n">訂單數</th><th class="n">商品小計</th><th class="n">含運總額</th></tr>'+
-    j.byDistributor.map(x=>`<tr><td>${esc(lab(x.code))}</td><td class="n">${x.orders}</td><td class="n">${money(x.subtotal)}</td><td class="n">${money(x.amount)}</td></tr>`).join("")+
-    `<tr class="sum"><th>合計</th><th class="n">${tot.o}</th><th class="n">${money(j.byDistributor.reduce((a,x)=>a+x.subtotal,0))}</th><th class="n">${money(tot.m)}</th></tr>`;
+  const un=j.byDistributor.reduce((a,x)=>({n:a.n+(x.unpaid||0),m:a.m+(x.unpaid_amount||0)}),{n:0,m:0});
+  $("kpi").innerHTML=`<div><span class="muted">有效訂單</span><b>${tot.o} 筆</b></div><div><span class="muted">含運總額</span><b>${money(tot.m)}</b></div><div><span class="muted">未收款（不含月結）</span><b>${un.n} 筆 ${money(un.m)}</b></div><div><span class="muted">有訂單的經銷商</span><b>${active} 家</b></div>`;
+  $("bd").innerHTML='<tr><th>經銷商</th><th class="n">訂單數</th><th class="n">商品小計</th><th class="n">含運總額</th><th class="n">未收款</th></tr>'+
+    j.byDistributor.map(x=>`<tr><td>${esc(lab(x.code))}</td><td class="n">${x.orders}</td><td class="n">${money(x.subtotal)}</td><td class="n">${money(x.amount)}</td><td class="n">${x.monthly?'<span class="pay monthly">月結</span>':x.unpaid?`${x.unpaid} 筆 ${money(x.unpaid_amount)}`:'<span class="muted">—</span>'}</td></tr>`).join("")+
+    `<tr class="sum"><th>合計</th><th class="n">${tot.o}</th><th class="n">${money(j.byDistributor.reduce((a,x)=>a+x.subtotal,0))}</th><th class="n">${money(tot.m)}</th><th class="n">${un.n} 筆 ${money(un.m)}</th></tr>`;
   const qsum=j.itemTotals.reduce((a,x)=>a+x.qty,0);
   $("it").innerHTML='<tr><th>代碼</th><th>商品</th><th class="n">總數量</th><th class="n">金額</th></tr>'+
     (j.itemTotals.length?j.itemTotals.map(x=>`<tr><td>${esc(x.code)}</td><td>${esc(x.name)}</td><td class="n">${x.qty}</td><td class="n">${money(x.amount)}</td></tr>`).join("")+
@@ -394,16 +427,17 @@ async function dLoad(){
 }
 function dRender(){
   // 保留未儲存的名稱輸入
-  const typed={};document.querySelectorAll("#dt input[data-code]").forEach(i=>typed[i.dataset.code]=i.value);
-  $("dt").innerHTML='<tr><th>代碼</th><th>經銷商名稱</th><th>專屬網址</th><th>說明文字</th></tr>'+N.distributors.map(d=>{
+  const typed={},mon={};document.querySelectorAll("#dt input[data-code]").forEach(i=>typed[i.dataset.code]=i.value);document.querySelectorAll("#dt input[data-mon]").forEach(i=>mon[i.dataset.mon]=i.checked);
+  $("dt").innerHTML='<tr><th>代碼</th><th>經銷商名稱</th><th title="月結：訂單付款欄顯示「月結」，不算未收款">月結</th><th>專屬網址</th><th>說明文字</th></tr>'+N.distributors.map(d=>{
     const url=location.origin+"/?d="+d.code, own=d.notice!=null, nm=d.code in typed?typed[d.code]:(d.name||"");
     let h=`<tr data-code="${esc(d.code)}" class="${editing===d.code?"editing":""}"><td><b>${esc(d.code)}</b></td>
       <td><input type="text" data-code="${esc(d.code)}" value="${esc(nm)}" maxlength="50" placeholder="（未填）" style="width:100%;min-width:140px"></td>
+      <td style="text-align:center"><input type="checkbox" data-mon="${esc(d.code)}" aria-label="${esc(d.code)} 月結"${(d.code in mon?mon[d.code]:d.monthly)?" checked":""}></td>
       <td style="white-space:nowrap"><span class="muted">${esc(url)}</span> <button type="button" class="ghost small" data-copy="${esc(url)}">複製</button></td>
       <td style="white-space:nowrap"><span class="tag ${own?"own":""}">${own?"自訂":"使用預設"}</span> <button type="button" class="ghost small" data-edit="${esc(d.code)}">${editing===d.code?"收合":"編輯"}</button></td></tr>`;
     if(editing===d.code){
       const t=own?d.notice:N.default;
-      h+=`<tr class="editing"><td></td><td colspan="3" class="ed">
+      h+=`<tr class="editing"><td></td><td colspan="4" class="ed">
         <p class="muted" style="margin:0 0 6px">${own?"此經銷商的專屬說明：":"目前使用預設說明，修改後儲存就會變成此經銷商的專屬說明："}</p>
         <textarea id="ex" rows="3" maxlength="1000">${esc(t)}</textarea>
         <div class="row" style="margin-top:6px"><button type="button" id="esave">儲存說明</button>
@@ -438,7 +472,7 @@ $("dt").addEventListener("click",async e=>{
 });
 $("dt").addEventListener("input",e=>{
   if(e.target.id==="ex"){$("epv").innerHTML=fmtNotice(e.target.value);$("emsg").textContent="尚未儲存"}
-  else if(e.target.matches("input[data-code]"))$("dmsg").textContent="名稱尚未儲存";
+  else if(e.target.matches("input[data-code]")||e.target.matches("input[data-mon]"))$("dmsg").textContent="尚未儲存";
 });
 $("dfx").oninput=()=>{$("dfpv").innerHTML=fmtNotice($("dfx").value);$("dfmsg").textContent="尚未儲存"};
 $("dfsave").onclick=async()=>{
@@ -447,15 +481,16 @@ $("dfsave").onclick=async()=>{
   $("dfsave").disabled=false;
 };
 $("dsave").onclick=async()=>{
-  const names={};document.querySelectorAll("#dt input[data-code]").forEach(i=>names[i.dataset.code]=i.value);
+  const names={},monthly={};document.querySelectorAll("#dt input[data-code]").forEach(i=>names[i.dataset.code]=i.value);
+  document.querySelectorAll("#dt input[data-mon]").forEach(i=>monthly[i.dataset.mon]=i.checked);
   $("dsave").disabled=true;$("dmsg").textContent="儲存中…";
   try{
-    const r=await post("/api/admin/distributors",{names});
+    const r=await post("/api/admin/distributors",{names,monthly});
     const j=await r.json().catch(()=>({}));
     if(!r.ok){$("dmsg").textContent=j.error||"儲存失敗";return}
     const r2=await api("/api/admin/notices");N=await r2.json();NM=Object.fromEntries(N.distributors.map(d=>[d.code,d.name||""]));
     $("dt").innerHTML="";dRender();  // 清掉輸入暫存，以伺服器資料重畫
-    loaded.orders=0;$("dmsg").textContent="名稱已儲存";
+    loaded.orders=0;$("dmsg").textContent="經銷商名稱與月結設定已儲存";
   }catch(_){$("dmsg").textContent="儲存失敗"}
   finally{$("dsave").disabled=false}
 };
