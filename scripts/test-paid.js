@@ -40,5 +40,10 @@ const last = () => log[log.length - 1];
   r = mkRes(); await dh({ method: 'POST', headers: ck, body: { monthly: { d01: 'yes' } } }, r); assert.strictEqual(r.code, 400);
   r = mkRes(); await dh({ method: 'POST', headers: ck, body: { monthly: { 'x; drop': true } } }, r); assert.strictEqual(r.code, 400);
   r = mkRes(); await dh({ method: 'POST', headers: ck, body: {} }, r); assert.strictEqual(r.code, 400);
+  // 折扣設定
+  r = mkRes(); await dh({ method: 'POST', headers: ck, body: { discounts: { d10: 88, d11: null } } }, r); assert.strictEqual(r.code, 200);
+  assert.ok(log.some(x => /set discount = \$1/.test(x.sql) && x.p[0] === 88 && x.p[1] === 'd10'));
+  assert.ok(log.some(x => /set discount = \$1/.test(x.sql) && x.p[0] === null && x.p[1] === 'd11'));
+  for (const v of [8, 100, '88', 88.5, 49]) { r = mkRes(); await dh({ method: 'POST', headers: ck, body: { discounts: { d10: v } } }, r); assert.strictEqual(r.code, 400, String(v)); }
   console.log('ok - 付款狀態與月結');
 })().catch(e => { console.error('FAIL', e); process.exit(1); });

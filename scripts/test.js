@@ -95,3 +95,23 @@ t('密碼比對與 session cookie', () => {
   assert.ok(!auth.isAuthed({ headers: { cookie: 'nc_admin=1.' + 'a'.repeat(64) } }));
 });
 console.log(n + ' tests passed');
+
+// 經銷商折扣計算
+{
+  const assert = require('assert'); const { price } = require('../lib/order');
+  assert.deepStrictEqual(price('快遞宅配', 3800, null), { discount: null, discountAmount: 0, fee: 0, total: 3800 });
+  assert.deepStrictEqual(price('快遞宅配', 3800, 88), { discount: 88, discountAmount: 456, fee: 0, total: 3344 });
+  assert.deepStrictEqual(price('快遞宅配', 2100, 88), { discount: 88, discountAmount: 252, fee: 0, total: 1848 }, '折後 1848 仍超過 1800，免運');
+  assert.deepStrictEqual(price('快遞宅配', 1898, 88), { discount: 88, discountAmount: 228, fee: 225, total: 1895 }, '折後 1670 未達 1800，收運費但仍比原價便宜');
+  // 打折反而比較貴 → 不打折
+  assert.strictEqual(price('7-11 冷凍交貨便', 1850, 88).discount, null);
+  assert.strictEqual(price('7-11 冷凍交貨便', 1850, 88).total, 1850);
+  // 自取不收運費，永遠打折
+  assert.deepStrictEqual(price('自取', 1850, 88), { discount: 88, discountAmount: 222, fee: 0, total: 1628 });
+  // 四捨五入；不合法折扣視為不打折
+  assert.strictEqual(price('自取', 99, 88).discountAmount, 12);
+  for (const bad of [0, 100, 8, '88', 88.5]) assert.strictEqual(price('自取', 1000, bad).discount, null);
+  // 原價 1801~1874 的宅配都不會因打折變貴
+  for (let s = 1700; s <= 2100; s++) assert.ok(price('快遞宅配', s, 88).total <= price('快遞宅配', s, null).total, s);
+  console.log('ok - 經銷商折扣計算');
+}

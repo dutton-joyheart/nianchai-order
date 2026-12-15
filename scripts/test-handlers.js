@@ -7,7 +7,7 @@ const calls = [];
 const fakeClient = {
   query: async (sql, p) => { calls.push([sql.trim().split(/\s+/)[0], p]);
     if (/by_phone/.test(sql)) return { rows: [{ by_phone: 0, all_recent: 0 }] };
-    if (/from nianchai.distributors where code/.test(sql)) return { rowCount: p[0] === 'd03' ? 1 : 0, rows: p[0] === 'd03' ? [{ id: 3 }] : [] };
+    if (/from nianchai.distributors where code/.test(sql)) { const m = { d03: { id: 3, discount: null }, d05: { id: 5, discount: 88 } }[p[0]]; return { rowCount: m ? 1 : 0, rows: m ? [m] : [] }; }
     if (/insert into nianchai.orders/.test(sql)) return { rows: [{ id: 1, order_no: 'N1209-0001' }] };
     return { rows: [], rowCount: 0 };
   },
@@ -27,12 +27,25 @@ const body = (o = {}) => ({ d: 'd03', ship: '快遞宅配', name: '王', phone: 
   r = mkRes(); await order({ method: 'POST', body: body() }, r);
   assert.strictEqual(r.code, 200); assert.strictEqual(r.body.total, 2100); assert.strictEqual(r.body.orderNo, 'N1209-0001');
   r = mkRes(); await order({ method: 'POST', body: body({ rdate: '2027-02-01' }) }, r); assert.strictEqual(r.code, 400, '區間外日期要擋');
-  const ins = calls.find(c => c[0] === 'insert' && Array.isArray(c[1]) && c[1].length === 19); assert.strictEqual(ins[1][0], 3, 'd03 應對到 distributor_id=3');
+  const ins = calls.find(c => c[0] === 'insert' && Array.isArray(c[1]) && c[1].length === 21); assert.strictEqual(ins[1][0], 3, 'd03 應對到 distributor_id=3');
   calls.length = 0;
   r = mkRes(); await order({ method: 'POST', body: body({ d: 'd99' }) }, r);
-  assert.strictEqual(r.code, 200); assert.strictEqual(calls.find(c => c[0] === 'insert' && c[1] && c[1].length === 19)[1][0], null, '無效代碼歸直接下單');
+  assert.strictEqual(r.code, 200); assert.strictEqual(calls.find(c => c[0] === 'insert' && c[1] && c[1].length === 21)[1][0], null, '無效代碼歸直接下單');
   r = mkRes(); await order({ method: 'POST', body: body({ d: "d01'; drop table x;--" }) }, r);
   assert.strictEqual(r.code, 200); // 非法代碼字串被忽略
+  // 經銷商折扣：d05 打 88 折，記在訂單上
+  calls.length = 0;
+  r = mkRes(); await order({ method: 'POST', body: body({ d: 'd05', items: [{ id: 'S1', qty: 1 }, { id: 'S3', qty: 1 }] }) }, r);
+  assert.strictEqual(r.code, 200); assert.strictEqual(r.body.discount, 88); assert.strictEqual(r.body.discountAmount, 456);
+  assert.strictEqual(r.body.fee, 0); assert.strictEqual(r.body.total, 3344);
+  let ins2 = calls.find(c => c[0] === 'insert' && c[1] && c[1].length === 21)[1];
+  assert.deepStrictEqual(ins2.slice(16), [3800, 0, 3344, 88, 456], '訂單存原價小計、運費、折後總計、折扣與折扣金額');
+  // 折後落到 1800 以下 → 收運費
+  r = mkRes(); await order({ method: 'POST', body: body({ d: 'd05', items: [{ id: 'S3', qty: 1 }, { id: 'A01', qty: 1 }, { id: 'A07', qty: 1 }] }) }, r);
+  assert.strictEqual(r.body.discountAmount, 228); assert.strictEqual(r.body.fee, 225); assert.strictEqual(r.body.total, 1895);
+  // 打折反而比較貴（原價 1801~1874）→ 以不打折為準
+  r = mkRes(); await order({ method: 'POST', body: body({ d: 'd05', items: [{ id: 'S3', qty: 1 }, { id: 'A05', qty: 1 }] }) }, r);
+  assert.strictEqual(r.body.discount, null); assert.strictEqual(r.body.discountAmount, 0); assert.strictEqual(r.body.total, 1840);
   console.log('ok - order API');
 
   // Excel 匯出

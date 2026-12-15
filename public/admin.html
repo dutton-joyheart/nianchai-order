@@ -162,7 +162,7 @@ td.ed{padding:10px 8px 14px}
   <div class="card">
     <h2>經銷商 <span class="muted">（名稱只在後台與 Excel 顯示，客戶看不到）</span></h2>
     <div class="scroll"><table id="dt"></table></div>
-    <div class="row" style="margin-top:10px"><button type="button" id="dsave">儲存名稱與月結設定</button><span class="muted" id="dmsg"></span></div>
+    <div class="row" style="margin-top:10px"><button type="button" id="dsave">儲存名稱、月結與折扣</button><span class="muted" id="dmsg"></span></div>
   </div>
 </section>
 </div>
@@ -332,7 +332,7 @@ $("ot").addEventListener("click",async e=>{
       <select data-wd="${o.id}" style="padding:5px 8px;font-size:14px">${wdOptions(o.want_date)}</select>
       <button type="button" class="ghost small" data-act="wdate" data-id="${o.id}">更新日期</button><span class="muted" data-msg></span></div>`}
     <ul>${o.items.map(i=>`<li>${esc(i.name)} × ${i.qty}　${money(i.line)}</li>`).join("")}</ul>
-    <div style="margin-top:6px">商品小計 ${money(o.subtotal)}　運費 ${money(o.shipping_fee)}　<b>總計 ${money(o.total)}</b></div>
+    <div style="margin-top:6px">商品小計 ${money(o.subtotal)}${o.discount_amount?`　經銷商優惠（${o.discount} 折）−${money(o.discount_amount)}`:""}　運費 ${money(o.shipping_fee)}　<b>總計 ${money(o.total)}</b></div>
     <div class="del">${o.deleted_at
       ?`<span class="muted">已於 ${twFull(o.deleted_at)} 刪除</span><button type="button" class="warn" data-act="restore" data-id="${o.id}">復原此訂單</button>`
       :`<span class="muted">狀態</span><span class="sbtn">${["new","picked","shipped"].map(s=>`<button type="button" class="${stOf(o)===s?"cur":""}" data-act="st:${s}" data-id="${o.id}"${stOf(o)===s?" disabled":""}>${stLabel(o,s)}</button>`).join("")}</span>`+
@@ -386,9 +386,9 @@ async function rLoad(){
   const active=j.byDistributor.filter(x=>x.code&&x.orders>0).length;
   const un=j.byDistributor.reduce((a,x)=>({n:a.n+(x.unpaid||0),m:a.m+(x.unpaid_amount||0)}),{n:0,m:0});
   $("kpi").innerHTML=`<div><span class="muted">有效訂單</span><b>${tot.o} 筆</b></div><div><span class="muted">含運總額</span><b>${money(tot.m)}</b></div><div><span class="muted">未收款（不含月結）</span><b>${un.n} 筆 ${money(un.m)}</b></div><div><span class="muted">有訂單的經銷商</span><b>${active} 家</b></div>`;
-  $("bd").innerHTML='<tr><th>經銷商</th><th class="n">訂單數</th><th class="n">商品小計</th><th class="n">含運總額</th><th class="n">未收款</th></tr>'+
-    j.byDistributor.map(x=>`<tr><td>${esc(lab(x.code))}</td><td class="n">${x.orders}</td><td class="n">${money(x.subtotal)}</td><td class="n">${money(x.amount)}</td><td class="n">${x.monthly?'<span class="pay monthly">月結</span>':x.unpaid?`${x.unpaid} 筆 ${money(x.unpaid_amount)}`:'<span class="muted">—</span>'}</td></tr>`).join("")+
-    `<tr class="sum"><th>合計</th><th class="n">${tot.o}</th><th class="n">${money(j.byDistributor.reduce((a,x)=>a+x.subtotal,0))}</th><th class="n">${money(tot.m)}</th><th class="n">${un.n} 筆 ${money(un.m)}</th></tr>`;
+  $("bd").innerHTML='<tr><th>經銷商</th><th class="n">訂單數</th><th class="n">商品小計</th><th class="n">折扣</th><th class="n">含運總額</th><th class="n">未收款</th></tr>'+
+    j.byDistributor.map(x=>`<tr><td>${esc(lab(x.code))}</td><td class="n">${x.orders}</td><td class="n">${money(x.subtotal)}</td><td class="n">${x.discount_total?"−"+money(x.discount_total):'<span class="muted">—</span>'}</td><td class="n">${money(x.amount)}</td><td class="n">${x.monthly?'<span class="pay monthly">月結</span>':x.unpaid?`${x.unpaid} 筆 ${money(x.unpaid_amount)}`:'<span class="muted">—</span>'}</td></tr>`).join("")+
+    `<tr class="sum"><th>合計</th><th class="n">${tot.o}</th><th class="n">${money(j.byDistributor.reduce((a,x)=>a+x.subtotal,0))}</th><th class="n">−${money(j.byDistributor.reduce((a,x)=>a+(x.discount_total||0),0))}</th><th class="n">${money(tot.m)}</th><th class="n">${un.n} 筆 ${money(un.m)}</th></tr>`;
   const qsum=j.itemTotals.reduce((a,x)=>a+x.qty,0);
   $("it").innerHTML='<tr><th>代碼</th><th>商品</th><th class="n">總數量</th><th class="n">金額</th></tr>'+
     (j.itemTotals.length?j.itemTotals.map(x=>`<tr><td>${esc(x.code)}</td><td>${esc(x.name)}</td><td class="n">${x.qty}</td><td class="n">${money(x.amount)}</td></tr>`).join("")+
@@ -427,17 +427,18 @@ async function dLoad(){
 }
 function dRender(){
   // 保留未儲存的名稱輸入
-  const typed={},mon={};document.querySelectorAll("#dt input[data-code]").forEach(i=>typed[i.dataset.code]=i.value);document.querySelectorAll("#dt input[data-mon]").forEach(i=>mon[i.dataset.mon]=i.checked);
-  $("dt").innerHTML='<tr><th>代碼</th><th>經銷商名稱</th><th title="月結：訂單付款欄顯示「月結」，不算未收款">月結</th><th>專屬網址</th><th>說明文字</th></tr>'+N.distributors.map(d=>{
+  const typed={},mon={},dsc={};document.querySelectorAll("#dt input[data-code]").forEach(i=>typed[i.dataset.code]=i.value);document.querySelectorAll("#dt input[data-mon]").forEach(i=>mon[i.dataset.mon]=i.checked);document.querySelectorAll("#dt input[data-dsc]").forEach(i=>dsc[i.dataset.dsc]=i.value);
+  $("dt").innerHTML='<tr><th>代碼</th><th>經銷商名稱</th><th title="月結：訂單付款欄顯示「月結」，不算未收款">月結</th><th title="例：88 代表 88 折；留空 = 不打折">折扣</th><th>專屬網址</th><th>說明文字</th></tr>'+N.distributors.map(d=>{
     const url=location.origin+"/?d="+d.code, own=d.notice!=null, nm=d.code in typed?typed[d.code]:(d.name||"");
     let h=`<tr data-code="${esc(d.code)}" class="${editing===d.code?"editing":""}"><td><b>${esc(d.code)}</b></td>
       <td><input type="text" data-code="${esc(d.code)}" value="${esc(nm)}" maxlength="50" placeholder="（未填）" style="width:100%;min-width:140px"></td>
       <td style="text-align:center"><input type="checkbox" data-mon="${esc(d.code)}" aria-label="${esc(d.code)} 月結"${(d.code in mon?mon[d.code]:d.monthly)?" checked":""}></td>
+      <td style="white-space:nowrap"><input type="number" data-dsc="${esc(d.code)}" min="50" max="99" step="1" value="${esc(d.code in dsc?dsc[d.code]:(d.discount??""))}" placeholder="—" aria-label="${esc(d.code)} 折扣" style="width:64px"> 折</td>
       <td style="white-space:nowrap"><span class="muted">${esc(url)}</span> <button type="button" class="ghost small" data-copy="${esc(url)}">複製</button></td>
       <td style="white-space:nowrap"><span class="tag ${own?"own":""}">${own?"自訂":"使用預設"}</span> <button type="button" class="ghost small" data-edit="${esc(d.code)}">${editing===d.code?"收合":"編輯"}</button></td></tr>`;
     if(editing===d.code){
       const t=own?d.notice:N.default;
-      h+=`<tr class="editing"><td></td><td colspan="4" class="ed">
+      h+=`<tr class="editing"><td></td><td colspan="5" class="ed">
         <p class="muted" style="margin:0 0 6px">${own?"此經銷商的專屬說明：":"目前使用預設說明，修改後儲存就會變成此經銷商的專屬說明："}</p>
         <textarea id="ex" rows="3" maxlength="1000">${esc(t)}</textarea>
         <div class="row" style="margin-top:6px"><button type="button" id="esave">儲存說明</button>
@@ -472,7 +473,7 @@ $("dt").addEventListener("click",async e=>{
 });
 $("dt").addEventListener("input",e=>{
   if(e.target.id==="ex"){$("epv").innerHTML=fmtNotice(e.target.value);$("emsg").textContent="尚未儲存"}
-  else if(e.target.matches("input[data-code]")||e.target.matches("input[data-mon]"))$("dmsg").textContent="尚未儲存";
+  else if(e.target.matches("input[data-code]")||e.target.matches("input[data-mon]")||e.target.matches("input[data-dsc]"))$("dmsg").textContent="尚未儲存";
 });
 $("dfx").oninput=()=>{$("dfpv").innerHTML=fmtNotice($("dfx").value);$("dfmsg").textContent="尚未儲存"};
 $("dfsave").onclick=async()=>{
@@ -483,14 +484,18 @@ $("dfsave").onclick=async()=>{
 $("dsave").onclick=async()=>{
   const names={},monthly={};document.querySelectorAll("#dt input[data-code]").forEach(i=>names[i.dataset.code]=i.value);
   document.querySelectorAll("#dt input[data-mon]").forEach(i=>monthly[i.dataset.mon]=i.checked);
+  const discounts={};let bad="";
+  document.querySelectorAll("#dt input[data-dsc]").forEach(i=>{const t=i.value.trim();if(t===""){discounts[i.dataset.dsc]=null;return}
+    const n=Number(t);if(!Number.isInteger(n)||n<50||n>99)bad=bad||i.dataset.dsc;else discounts[i.dataset.dsc]=n});
+  if(bad){$("dmsg").textContent=`${bad} 的折扣請填 50～99 的整數（例：88 代表 88 折），不打折請留空`;return}
   $("dsave").disabled=true;$("dmsg").textContent="儲存中…";
   try{
-    const r=await post("/api/admin/distributors",{names,monthly});
+    const r=await post("/api/admin/distributors",{names,monthly,discounts});
     const j=await r.json().catch(()=>({}));
     if(!r.ok){$("dmsg").textContent=j.error||"儲存失敗";return}
     const r2=await api("/api/admin/notices");N=await r2.json();NM=Object.fromEntries(N.distributors.map(d=>[d.code,d.name||""]));
     $("dt").innerHTML="";dRender();  // 清掉輸入暫存，以伺服器資料重畫
-    loaded.orders=0;$("dmsg").textContent="經銷商名稱與月結設定已儲存";
+    loaded.orders=0;$("dmsg").textContent="已儲存（折扣約 30 秒內反映到訂購頁，只影響之後的新訂單）";
   }catch(_){$("dmsg").textContent="儲存失敗"}
   finally{$("dsave").disabled=false}
 };

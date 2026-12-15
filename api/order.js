@@ -1,5 +1,5 @@
 const { getPool } = require('../lib/db');
-const { validate } = require('../lib/order');
+const { validate, price } = require('../lib/order');
 const { getRange } = require('../lib/dates');
 
 const CODE_RE = /^d[0-9]{2,3}$/;
@@ -37,20 +37,22 @@ module.exports = async (req, res) => {
 
     await client.query('begin');
     // 代碼不存在或已停用 → 歸「直接下單」（distributor_id 為空），不讓下單失敗
-    let distributorId = null;
+    let distributorId = null, discount = null;
     if (code) {
-      const d = await client.query('select id from nianchai.distributors where code = $1 and is_active', [code]);
-      if (d.rowCount) distributorId = d.rows[0].id;
+      const d = await client.query('select id, discount from nianchai.distributors where code = $1 and is_active', [code]);
+      if (d.rowCount) { distributorId = d.rows[0].id; discount = d.rows[0].discount; }
     }
+    // 折扣以下單當下的經銷商設定為準，記在訂單上（之後改設定不影響這張）
+    const p = price(v.ship, v.subtotal, discount);
     const o = await client.query(
       `insert into nianchai.orders
         (distributor_id, ship_method, orderer_name, orderer_phone, orderer_email, receiver_same,
          receiver_name, receiver_phone, want_date, zip, address,
-         store1_name, store1_no, store2_name, store2_no, note, subtotal, shipping_fee, total)
-       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19)
+         store1_name, store1_no, store2_name, store2_no, note, subtotal, shipping_fee, total, discount, discount_amount)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21)
        returning id, order_no`,
       [distributorId, v.ship, v.name, v.phone, v.email, v.same, v.rname, v.rphone, v.wantDate,
-       v.zip, v.address, v.s1n, v.s1i, v.s2n, v.s2i, v.note, v.subtotal, v.fee, v.total]);
+       v.zip, v.address, v.s1n, v.s1i, v.s2n, v.s2i, v.note, v.subtotal, p.fee, p.total, p.discount, p.discountAmount]);
     const orderId = o.rows[0].id;
     for (const it of v.items) {
       await client.query(
@@ -61,7 +63,7 @@ module.exports = async (req, res) => {
     await client.query('commit');
     return res.status(200).json({
       ok: true, orderNo: o.rows[0].order_no,
-      subtotal: v.subtotal, fee: v.fee, total: v.total,
+      subtotal: v.subtotal, fee: p.fee, total: p.total, discount: p.discount, discountAmount: p.discountAmount,
     });
   } catch (e) {
     try { await client.query('rollback'); } catch (_) {}

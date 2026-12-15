@@ -146,6 +146,7 @@ section>h2{font-size:22px;margin-bottom:12px;padding-bottom:6px;border-bottom:2p
     <div class="sum">
       <ul id="lines"><li style="color:var(--mute)">還沒有選擇商品</li></ul>
       <div class="t"><span>商品小計</span><span id="sub">NT$ 0</span></div>
+      <div class="t hide" id="drow"><span id="dlab">經銷商優惠</span><span id="damt" style="color:var(--red)">—</span></div>
       <div class="t"><span>運費</span><span id="fee">—</span></div>
       <div class="t g"><span>總計</span><span id="tot">NT$ 0</span></div>
       <p class="err" id="err" role="alert"></p>
@@ -251,18 +252,30 @@ document.addEventListener("click",e=>{
 });
 const ship=()=>document.querySelector('input[name=ship]:checked').value;
 const money=n=>"NT$ "+n.toLocaleString();
+// 經銷商折扣（由 /api/notice 帶入，88 = 88 折）；計算方式與伺服器 lib/order.js 的 price() 相同，最後金額以伺服器為準
+let DISC=null;
+function price(home,sub){
+  const fee0=home&&sub>0&&sub<=1800?225:0, plain={disc:null,amt:0,fee:fee0,total:sub+fee0};
+  if(!DISC)return plain;
+  const amt=Math.round(sub*(100-DISC)/100),after=sub-amt,fee=home&&after>0&&after<=1800?225:0;
+  return after+fee<=plain.total?{disc:DISC,amt,fee,total:after+fee}:plain;
+}
 function calc(){
   const sel=Object.keys(qty).filter(k=>qty[k]>0);
   const sub=sel.reduce((a,k)=>a+qty[k]*items[k].p,0);
   const cnt=sel.reduce((a,k)=>a+qty[k],0);
   const home=ship()!=="自取（711 星都心門市門口）";
-  const fee=home&&sub>0&&sub<=1800?225:0;
+  const P=price(home,sub),fee=P.fee;
   $("lines").innerHTML=sel.length?sel.map(k=>`<li><span>${items[k].n} × ${qty[k]}</span><span>${money(items[k].p*qty[k])}</span></li>`).join(""):'<li style="color:var(--mute)">還沒有選擇商品</li>';
   $("sub").textContent=money(sub);
-  $("fee").textContent=!home?"免運費（此取貨方式）":sub===0?"—":fee?money(fee)+"（再買 "+money(1801-sub)+" 免運）":"免運費";
-  $("tot").textContent=money(sub+fee);
-  $("bn").textContent=cnt+" 件商品";$("bm").textContent=money(sub+fee);
-  return {sel,sub,fee,total:sub+fee};
+  $("drow").classList.toggle("hide",!DISC);
+  if(DISC){$("dlab").textContent=`經銷商優惠 ${DISC} 折`;$("damt").textContent=P.amt?"− "+money(P.amt):sub?"（此金額不打折較划算）":"—"}
+  // 還差多少免運（以折扣後金額判斷）
+  let need=0;if(home&&fee){for(let s2=sub+1;s2<=sub+5000;s2++){const q=price(true,s2);if(!q.fee){need=s2-sub;break}}}
+  $("fee").textContent=!home?"免運費（此取貨方式）":sub===0?"—":fee?money(fee)+(need?"（再買 "+money(need)+" 免運）":""):"免運費";
+  $("tot").textContent=money(P.total);
+  $("bn").textContent=cnt+" 件商品";$("bm").textContent=money(P.total);
+  return {sel,sub,fee,total:P.total,disc:P.disc,amt:P.amt};
 }
 function view(){
   const s=ship();
@@ -310,7 +323,7 @@ $("go").addEventListener("click",async()=>{
   if(s==="快遞宅配")L.push("地址："+v("zip")+" "+v("addr"));
   if(s==="7-11 冷凍交貨便"){L.push("門市①："+v("s1n")+"（"+v("s1i")+"）");if(v("s2n"))L.push("備選門市②："+v("s2n")+"（"+v("s2i")+"）")}
   L.push("","訂購商品：");r.sel.forEach(k=>L.push("・"+items[k].n+" × "+qty[k]+"　"+money(items[k].p*qty[k])));
-  L.push("","商品小計："+money(r.sub),"運費："+money(r.fee),"總計："+money(r.total));
+  L.push("","商品小計："+money(r.sub));if(r.amt)L.push(`經銷商優惠（${r.disc} 折）：−${money(r.amt)}`);L.push("運費："+money(r.fee),"總計："+money(r.total));
   if(v("note"))L.push("","備註："+v("note"));
   const btn=$("go");btn.disabled=true;btn.textContent="送出中…";
   // 超過 3 秒還沒回應：提示客人稍候，避免以為沒反應而關掉頁面或重複送出
@@ -324,7 +337,8 @@ $("go").addEventListener("click",async()=>{
     if(!resp.ok||!data.ok){$("err").textContent=data.error||"送出失敗，請稍後再試，或來電訂購。";return}
     // 以伺服器重新計算的金額為準
     const i=L.findIndex(x=>x.startsWith("商品小計："));
-    if(i>=0)L.splice(i,3,"商品小計："+money(data.subtotal),"運費："+money(data.fee),"總計："+money(data.total));
+    const j=L.findIndex(x=>x.startsWith("總計："));
+    if(i>=0&&j>=i)L.splice(i,j-i+1,...["商品小計："+money(data.subtotal)].concat(data.discountAmount?[`經銷商優惠（${data.discount} 折）：−${money(data.discountAmount)}`]:[]).concat(["運費："+money(data.fee),"總計："+money(data.total)]));
     L.splice(1,0,"訂單編號："+data.orderNo);
     $("ono").textContent=data.orderNo;
     $("txt").textContent=L.join("\n");$("result").classList.remove("hide");
@@ -343,7 +357,7 @@ $("cp").addEventListener("click",async()=>{
 });
 view();
 $("okc").addEventListener("click",()=>{$("okm").classList.add("hide");$("result").scrollIntoView({behavior:"smooth"})});
-fetch("/api/notice?d="+encodeURIComponent(DIST)).then(r=>r.ok?r.json():null).then(j=>{if(!j)return;if(j.text)$("notice").innerHTML=fmtNotice(j.text);if(j.dateStart&&j.dateEnd)setDates(j.dateStart,j.dateEnd)}).catch(()=>{});
+fetch("/api/notice?d="+encodeURIComponent(DIST)).then(r=>r.ok?r.json():null).then(j=>{if(!j)return;if(j.text)$("notice").innerHTML=fmtNotice(j.text);if(j.dateStart&&j.dateEnd)setDates(j.dateStart,j.dateEnd);if(Number.isInteger(j.discount)&&j.discount>=50&&j.discount<=99){DISC=j.discount;calc()}}).catch(()=>{});
 </script>
 </body>
 </html>
