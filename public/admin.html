@@ -53,6 +53,9 @@ tr.det td{background:rgba(184,137,43,.06);vertical-align:top}
 .pay.monthly{border:1px solid var(--line);color:var(--mute)}
 .payrow{margin:0 0 8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .payrow input{padding:5px 8px;font-size:14px;width:220px}
+.anote{font-size:12px;color:#6b4500;background:#fff4d6;border-radius:6px;padding:0 6px;white-space:nowrap}
+.nbox{margin:0 0 10px;padding:8px 10px;background:#fffaf0;border:1px solid #f0dfb5;border-radius:8px}
+.nbox textarea{width:100%;min-height:60px;font-size:14px;padding:6px 8px;box-sizing:border-box;resize:vertical}
 .sbtn{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
 .sbtn button{border:0;border-radius:0;background:transparent;color:var(--ink);font-size:14px;padding:6px 12px;border-right:1px solid var(--line)}
 .sbtn button:last-child{border-right:0}
@@ -106,7 +109,7 @@ td.ed{padding:10px 8px 14px}
       <select id="fw" aria-label="到貨日期"></select>
       <select id="fst" aria-label="訂單狀態"><option value="">全部狀態</option><option value="new">訂單成立</option><option value="picked">撿貨完成</option><option value="shipped">已出貨</option></select>
       <select id="fpay" aria-label="付款狀態"><option value="">全部付款</option><option value="unpaid">未付款</option><option value="paid">已付款</option><option value="monthly">月結</option></select>
-      <input type="search" id="fq" placeholder="搜尋姓名／電話／訂單編號" style="flex:1;min-width:180px">
+      <input type="search" id="fq" placeholder="搜尋姓名／電話／訂單編號／後台備註" style="flex:1;min-width:180px">
       <button id="fs" type="button">查詢</button>
       <button id="fx" type="button" class="ghost">匯出 Excel</button>
       <button id="fp" type="button" class="ghost" disabled>列印（請先勾選訂單）</button>
@@ -255,7 +258,7 @@ async function oLoad(){
   const del=$("fd").value==="deleted";
   const ids=new Set(j.orders.map(o=>String(o.id)));[...SEL].forEach(i=>{if(del||!ids.has(i))SEL.delete(i)});
   $("ot").innerHTML='<tr><th class="ck">'+(del||!j.orders.length?'':'<input type="checkbox" id="selall" title="全選" aria-label="全選">')+'</th><th>編號</th><th>下單時間</th><th>到貨日期</th><th>經銷商</th><th>訂購人</th><th>取貨</th><th>狀態</th><th>付款</th><th class="n">總計</th></tr>'+
-    (j.orders.length?j.orders.map(o=>`<tr class="o${o.shipped_at?" isdone":""}" data-i="${o.id}"><td class="ck">${del?"":`<input type="checkbox" class="sel" data-id="${o.id}"${SEL.has(String(o.id))?" checked":""} aria-label="勾選 ${esc(o.order_no)}">`}</td><td>${esc(o.order_no)}</td><td>${tw(o.created_at)}</td><td>${o.want_date?esc(fmtD(o.want_date)):'<span class="muted">未指定</span>'}</td><td><span class="tag">${esc(lab(o.distributor_code))}</span></td><td>${esc(o.orderer_name)}<br><span class="muted">${esc(o.orderer_phone)}</span></td><td>${esc(o.ship_method)}</td><td>${stTag(o)}</td><td>${payTag(o)}</td><td class="n">${money(o.total)}</td></tr>`).join(""):'<tr><td colspan="10" class="muted">沒有符合的訂單</td></tr>');
+    (j.orders.length?j.orders.map(o=>`<tr class="o${o.shipped_at?" isdone":""}" data-i="${o.id}"><td class="ck">${del?"":`<input type="checkbox" class="sel" data-id="${o.id}"${SEL.has(String(o.id))?" checked":""} aria-label="勾選 ${esc(o.order_no)}">`}</td><td>${esc(o.order_no)}${o.admin_note?`<br><span class="anote" title="${esc(o.admin_note)}">📝 ${esc(o.admin_note.length>12?o.admin_note.slice(0,12)+"…":o.admin_note)}</span>`:""}</td><td>${tw(o.created_at)}</td><td>${o.want_date?esc(fmtD(o.want_date)):'<span class="muted">未指定</span>'}</td><td><span class="tag">${esc(lab(o.distributor_code))}</span></td><td>${esc(o.orderer_name)}<br><span class="muted">${esc(o.orderer_phone)}</span></td><td>${esc(o.ship_method)}</td><td>${stTag(o)}</td><td>${payTag(o)}</td><td class="n">${money(o.total)}</td></tr>`).join(""):'<tr><td colspan="10" class="muted">沒有符合的訂單</td></tr>');
   selSync();
   window._orders=Object.fromEntries(j.orders.map(o=>[o.id,o]));
   window._range=j.range;
@@ -288,7 +291,9 @@ $("ot").addEventListener("click",async e=>{
         if(v===(window._orders[id]||{}).want_date){msg.textContent="日期沒有變更";b.disabled=false;return}
       }
       const pn=()=>document.querySelector(`input[data-pn="${id}"]`).value;
-      const r=act.startsWith("pay")
+      if(act==="anote"){const t=document.querySelector(`textarea[data-an="${id}"]`).value;if(t.trim()===((window._orders[id]||{}).admin_note||"")){msg.textContent="備註沒有變更";b.disabled=false;return}}
+      const r=act==="anote"?await post("/api/admin/note",{id,note:document.querySelector(`textarea[data-an="${id}"]`).value})
+        :act.startsWith("pay")
         ?await post("/api/admin/paid",act==="paynote"?{ids:[id],note:pn()}:act==="pay:1"?{ids:[id],paid:true,note:pn()}:{ids:[id],paid:false})
         :act==="wdate"
         ?await post("/api/admin/want-date",{id,date:document.querySelector(`select[data-wd="${id}"]`).value})
@@ -298,7 +303,7 @@ $("ot").addEventListener("click",async e=>{
       const j=await r.json().catch(()=>({}));
       if(!r.ok){msg.textContent=j.error||"操作失敗";b.disabled=false;return}
       await oLoad();
-      if(act.startsWith("st:")||act==="wdate"||act.startsWith("pay")){const tr=document.querySelector(`#ot tr.o[data-i="${id}"]`);if(tr)tr.click()}
+      if(act.startsWith("st:")||act==="wdate"||act.startsWith("pay")||act==="anote"){const tr=document.querySelector(`#ot tr.o[data-i="${id}"]`);if(tr)tr.click()}
     }catch(_){b.disabled=false}
     return;
   }
@@ -324,10 +329,13 @@ $("ot").addEventListener("click",async e=>{
     ${o.picked_at?`<div><span>撿貨時間</span> ${twFull(o.picked_at)}</div>`:""}
     ${o.shipped_at?`<div><span>${o.ship_method==="自取"?"取貨":"出貨"}時間</span> ${twFull(o.shipped_at)}</div>`:""}</div>
     ${o.photos&&o.photos.length?`<div class="muted">物流單照片（${o.photos.length} 張，點開看大圖）</div><div class="ph">${o.photos.map(pid=>`<a href="/api/admin/photo?id=${pid}" target="_blank" rel="noopener"><img src="/api/admin/photo?id=${pid}" alt="物流單照片" loading="lazy"></a>`).join("")}</div>`:""}
+    <div class="nbox"><div class="muted" style="margin-bottom:4px">後台備註（只有後台看得到，客人和出貨人員看不到）</div>
+      <textarea data-an="${o.id}" maxlength="500" placeholder="例：客人要求分兩箱寄、已電話確認改 1/20 到貨、等客人回覆地址…">${esc(o.admin_note||"")}</textarea>
+      <div class="row" style="margin-top:4px"><button type="button" class="ghost small" data-act="anote" data-id="${o.id}">儲存後台備註</button><span class="muted" data-msg></span></div></div>
     ${o.deleted_at?"":`<div class="payrow"><span class="muted">付款</span> ${payTag(o)}${o.paid_at?`<span class="muted">${twFull(o.paid_at)}</span>`:""}
       ${o.pay==="paid"?`<button type="button" class="ghost small" data-act="pay:0" data-id="${o.id}">改回未付款</button>`:`<button type="button" class="small" data-act="pay:1" data-id="${o.id}">標記已付款</button>`}
       <input type="text" data-pn="${o.id}" value="${esc(o.pay_note||"")}" maxlength="100" placeholder="付款備註（例：匯款末五碼、現金）">
-      <button type="button" class="ghost small" data-act="paynote" data-id="${o.id}">儲存備註</button><span class="muted" data-msg></span></div>`}
+      <button type="button" class="ghost small" data-act="paynote" data-id="${o.id}">儲存付款備註</button><span class="muted" data-msg></span></div>`}
     ${o.deleted_at?"":`<div class="row" style="margin:0 0 8px"><span class="muted">修改到貨日期</span>
       <select data-wd="${o.id}" style="padding:5px 8px;font-size:14px">${wdOptions(o.want_date)}</select>
       <button type="button" class="ghost small" data-act="wdate" data-id="${o.id}">更新日期</button><span class="muted" data-msg></span></div>`}

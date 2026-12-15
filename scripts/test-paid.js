@@ -4,11 +4,12 @@ process.env.ADMIN_PASSWORD = 'x'.repeat(20); process.env.SESSION_SECRET = 'y'.re
 const dbPath = require.resolve('../lib/db'); const log = [];
 const q = async (sql, p) => {
   log.push({ sql, p });
+  if (/set admin_note/.test(sql)) return { rowCount: 1, rows: [{ order_no: 'N' + p[0] }] };
   if (/update nianchai\.orders set/.test(sql)) return { rowCount: p[0].filter(i => i < 90).length, rows: p[0].filter(i => i < 90).map(i => ({ order_no: 'N' + i })) };
   return { rows: [], rowCount: 1 };
 };
 require.cache[dbPath] = { id: dbPath, filename: dbPath, loaded: true, exports: { getPool: () => ({ query: q, connect: async () => ({ query: q, release() {} }) }) } };
-const h = require('../lib/handlers/admin/paid'); const dh = require('../lib/handlers/admin/distributors');
+const h = require('../lib/handlers/admin/paid'); const nh = require('../lib/handlers/admin/note'); const dh = require('../lib/handlers/admin/distributors');
 const aq = require('../lib/admin-query'); const auth = require('../lib/auth');
 const mkRes = () => ({ headers: {}, code: 200, setHeader(k, v) { this.headers[k] = v }, status(c) { this.code = c; return this }, json(b) { this.body = b; return this } });
 const ck = { cookie: 'nc_admin=' + auth.makeToken() };
@@ -45,5 +46,12 @@ const last = () => log[log.length - 1];
   assert.ok(log.some(x => /set discount = \$1/.test(x.sql) && x.p[0] === 88 && x.p[1] === 'd10'));
   assert.ok(log.some(x => /set discount = \$1/.test(x.sql) && x.p[0] === null && x.p[1] === 'd11'));
   for (const v of [8, 100, '88', 88.5, 49]) { r = mkRes(); await dh({ method: 'POST', headers: ck, body: { discounts: { d10: v } } }, r); assert.strictEqual(r.code, 400, String(v)); }
+  // 後台備註
+  r = mkRes(); await nh({ method: 'POST', headers: {}, body: { id: 14, note: 'x' } }, r); assert.strictEqual(r.code, 401);
+  r = mkRes(); await nh({ method: 'POST', headers: ck, body: { id: 14, note: 'x'.repeat(501) } }, r); assert.strictEqual(r.code, 400);
+  r = mkRes(); await nh({ method: 'POST', headers: ck, body: { id: 'a', note: 'x' } }, r); assert.strictEqual(r.code, 400);
+  r = mkRes(); await nh({ method: 'POST', headers: ck, body: { id: '14', note: '  分兩箱寄  ' } }, r); assert.strictEqual(r.code, 200);
+  assert.match(last().sql, /set admin_note = \$2 where id = \$1/); assert.deepStrictEqual(last().p, [14, '分兩箱寄']);
+  r = mkRes(); await nh({ method: 'POST', headers: ck, body: { id: 14, note: '' } }, r); assert.deepStrictEqual(last().p, [14, null]);
   console.log('ok - 付款狀態與月結');
 })().catch(e => { console.error('FAIL', e); process.exit(1); });

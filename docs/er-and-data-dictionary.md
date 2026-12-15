@@ -4,6 +4,7 @@
 > 任何 schema 修改都要同步更新本文件（GitHub `docs/er-and-data-dictionary.md` 與 Claude 專案文件 `claude/nianchai-er-and-data-dictionary.md` 兩份保持一致）。
 
 ## 變更紀錄
+- 2026-12-15：orders 新增 `admin_note`（後台備註，最多 500 字）；`nianchai_app` 新增該欄位的 UPDATE 權限。
 - 2026-12-15：經銷商折扣。distributors 新增 `discount`（50～99，88 = 88 折；空值 = 不打折）；orders 新增 `discount`（下單當下的折扣，快照）、`discount_amount`（折扣金額，預設 0）；`nianchai_app` 新增 distributors.discount 的 UPDATE 權限（orders 的折扣欄位只在下單時寫入）。
 - 2026-12-15：付款狀態。orders 新增 `paid_at`（已付款時間）、`pay_note`（付款備註，最多 100 字）；distributors 新增 `monthly`（月結經銷商）；新增 paid_at 索引；`nianchai_app` 新增這三個欄位的 UPDATE 權限。付款與出貨狀態互不影響，不擋出貨。
 - 2026-12-14：整個 `nianchai` schema（結構、RLS 政策、權限、資料）從 happy-lamrim 搬到 Dutton Digitalization Project；ERP 內 distributors 的欄位實體順序為 name、notice（內容不變）。為避免與搬移期間的訂單撞號，訂單序號往後跳 30（下一張為 0044）。
@@ -66,6 +67,7 @@ erDiagram
     text pay_note "nullable，付款備註"
     smallint discount "nullable，下單時的折扣"
     integer discount_amount "折扣金額，預設 0"
+    text admin_note "nullable，後台備註"
   }
   order_items {
     bigint id PK
@@ -135,6 +137,7 @@ erDiagram
 | shipped_at | timestamptz | 出貨時間（自取為取貨時間）；空值 = 尚未出貨。不為空時 picked_at 也必須不為空（直接出貨時兩者同時寫入） |
 | discount | smallint | 下單當下該經銷商的折扣（快照；空值 = 沒打折）。之後改經銷商設定不影響已成立的訂單 |
 | discount_amount | integer | 折扣金額 = round(subtotal × (100 − discount) / 100)；沒打折為 0。total = subtotal − discount_amount + shipping_fee |
+| admin_note | text | 後台備註（最多 500 字）：曉韻處理訂單時記錄特殊需求或狀態。只有後台看得到（列表顯示 📝 摘要、可搜尋、匯出 Excel），客人與出貨頁看不到；已刪除的訂單也可以改 |
 | paid_at | timestamptz | 標記已付款的時間；空值 = 未付款（或月結）。只有後台能改；已付款再標記一次會保留原時間；可改回未付款（設回空值）。不影響出貨 |
 | pay_note | text | 付款備註（最多 100 字，例：匯款末五碼、現金），可空白 |
 | deleted_at | timestamptz | 後台刪除的時間；空值 = 有效訂單。已刪除的訂單不進列表、統計、匯出，可復原（設回空值）。不做實體刪除 |
@@ -188,5 +191,5 @@ erDiagram
 
 ## 存取控制
 - schema 不開放給 PostgREST（anon / authenticated 無 usage 權限）。
-- 唯一使用者：資料庫角色 `nianchai_app`（Vercel 伺服器端使用）：SELECT distributors，且只能 UPDATE 其 `name`、`notice`、`monthly`、`discount` 欄位；SELECT/UPDATE settings；SELECT/INSERT orders、order_items、login_attempts、shipment_photos；只能 UPDATE orders 的 `deleted_at`、`picked_at`、`shipped_at`、`want_date`、`paid_at`、`pay_note` 欄位；沒有 DELETE 權限；對 `public` 的任何表無權限；已開 RLS。
+- 唯一使用者：資料庫角色 `nianchai_app`（Vercel 伺服器端使用）：SELECT distributors，且只能 UPDATE 其 `name`、`notice`、`monthly`、`discount` 欄位；SELECT/UPDATE settings；SELECT/INSERT orders、order_items、login_attempts、shipment_photos；只能 UPDATE orders 的 `deleted_at`、`picked_at`、`shipped_at`、`want_date`、`paid_at`、`pay_note`、`admin_note` 欄位；沒有 DELETE 權限；對 `public` 的任何表無權限；已開 RLS。
 - 瀏覽器不直接連 Supabase，所有讀寫經由 Vercel API；刪除／復原、修改說明文字須後台登入；公開 API 只有下單（`/api/order`）與讀取說明（`/api/notice`）。
