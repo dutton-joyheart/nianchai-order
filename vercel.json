@@ -32,6 +32,10 @@
     {
       "source": "/api/ship/:action",
       "destination": "/api/s/:action"
+    },
+    {
+      "source": "/api/dist/:action",
+      "destination": "/api/d/:action"
     }
   ],
   "regions": [

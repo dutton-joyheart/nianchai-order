@@ -8,7 +8,7 @@ const fs = require('fs'), path = require('path'), vj = require('../vercel.json')
 const mkRes = () => ({ headers: {}, code: 200, setHeader(k, v) { this.headers[k] = v }, status(c) { this.code = c; return this }, json(b) { this.body = b; return this }, send(b) { this.body = b; return this } });
 (async () => {
   // 每個後台動作未登入都是 401（代表有對應到處理程式）；未知動作 404
-  for (const a of ['data', 'export', 'delete', 'complete', 'status', 'photo', 'notices', 'distributors', 'settings', 'want-date', 'paid', 'note']) {
+  for (const a of ['data', 'export', 'delete', 'complete', 'status', 'photo', 'notices', 'distributors', 'settings', 'want-date', 'paid', 'note', 'dist-code']) {
     const r = mkRes(); await A({ method: 'POST', headers: {}, query: { action: a, id: '1' }, body: {} }, r); assert.strictEqual(r.code, 401, a);
   }
   for (const a of ['order', 'act', 'photo']) { const r = mkRes(); await S({ method: 'POST', headers: {}, query: { action: a }, body: {} }, r); assert.strictEqual(r.code, 401, a); }

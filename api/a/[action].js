@@ -15,6 +15,7 @@ const H = {
   'want-date': require('../../lib/handlers/admin/want-date'),
   paid: require('../../lib/handlers/admin/paid'),
   note: require('../../lib/handlers/admin/note'),
+  'dist-code': require('../../lib/handlers/admin/dist-code'),
 };
 module.exports = (req, res) => {
   const a = String((req.query && req.query.action) || '');

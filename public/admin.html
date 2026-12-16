@@ -463,17 +463,20 @@ async function dLoad(){
 function dRender(){
   // 保留未儲存的名稱輸入
   const typed={},mon={},dsc={};document.querySelectorAll("#dt input[data-code]").forEach(i=>typed[i.dataset.code]=i.value);document.querySelectorAll("#dt input[data-mon]").forEach(i=>mon[i.dataset.mon]=i.checked);document.querySelectorAll("#dt input[data-dsc]").forEach(i=>dsc[i.dataset.dsc]=i.value);
-  $("dt").innerHTML='<tr><th>代碼</th><th>經銷商名稱</th><th title="月結：訂單付款欄顯示「月結」，不算未收款">月結</th><th title="例：88 代表 88 折；留空 = 不打折">折扣</th><th>專屬網址</th><th>說明文字</th></tr>'+N.distributors.map(d=>{
+  $("dt").innerHTML='<tr><th>代碼</th><th>經銷商名稱</th><th title="月結：訂單付款欄顯示「月結」，不算未收款">月結</th><th title="例：88 代表 88 折；留空 = 不打折">折扣</th><th>專屬網址</th><th title="經銷商用這組代碼到查詢頁看自己的訂單">查詢代碼</th><th>說明文字</th></tr>'+N.distributors.map(d=>{
     const url=location.origin+"/?d="+d.code, own=d.notice!=null, nm=d.code in typed?typed[d.code]:(d.name||"");
     let h=`<tr data-code="${esc(d.code)}" class="${editing===d.code?"editing":""}"><td><b>${esc(d.code)}</b></td>
       <td><input type="text" data-code="${esc(d.code)}" value="${esc(nm)}" maxlength="50" placeholder="（未填）" style="width:100%;min-width:140px"></td>
       <td style="text-align:center"><input type="checkbox" data-mon="${esc(d.code)}" aria-label="${esc(d.code)} 月結"${(d.code in mon?mon[d.code]:d.monthly)?" checked":""}></td>
       <td style="white-space:nowrap"><input type="number" data-dsc="${esc(d.code)}" min="50" max="99" step="1" value="${esc(d.code in dsc?dsc[d.code]:(d.discount??""))}" placeholder="—" aria-label="${esc(d.code)} 折扣" style="width:64px"> 折</td>
       <td style="white-space:nowrap"><span class="muted">${esc(url)}</span> <button type="button" class="ghost small" data-copy="${esc(url)}">複製</button></td>
+      <td style="white-space:nowrap">${d.access_code
+        ?`<code style="font-size:15px">${esc(d.access_code)}</code> <button type="button" class="ghost small" data-copy="${esc(`年菜訂單查詢（${d.name||d.code}）\n網址：${location.origin}/dist.html\n查詢代碼：${d.access_code}`)}">複製給經銷商</button> <button type="button" class="ghost small" data-dc="new" data-c="${esc(d.code)}">重新產生</button> <button type="button" class="ghost small" data-dc="clear" data-c="${esc(d.code)}">停用</button>`
+        :`<span class="muted">未發</span> <button type="button" class="ghost small" data-dc="new" data-c="${esc(d.code)}">產生代碼</button>`}</td>
       <td style="white-space:nowrap"><span class="tag ${own?"own":""}">${own?"自訂":"使用預設"}</span> <button type="button" class="ghost small" data-edit="${esc(d.code)}">${editing===d.code?"收合":"編輯"}</button></td></tr>`;
     if(editing===d.code){
       const t=own?d.notice:N.default;
-      h+=`<tr class="editing"><td></td><td colspan="5" class="ed">
+      h+=`<tr class="editing"><td></td><td colspan="6" class="ed">
         <p class="muted" style="margin:0 0 6px">${own?"此經銷商的專屬說明：":"目前使用預設說明，修改後儲存就會變成此經銷商的專屬說明："}</p>
         <textarea id="ex" rows="3" maxlength="1000">${esc(t)}</textarea>
         <div class="row" style="margin-top:6px"><button type="button" id="esave">儲存說明</button>
@@ -495,7 +498,22 @@ async function saveNotice(target,text,msgEl){
 }
 $("dt").addEventListener("click",async e=>{
   const c=e.target.closest("[data-copy]");
-  if(c){try{await navigator.clipboard.writeText(c.dataset.copy);c.textContent="已複製"}catch(_){c.textContent="請手動複製"}setTimeout(()=>{c.textContent="複製"},1500);return}
+  if(c){const t0=c.textContent;try{await navigator.clipboard.writeText(c.dataset.copy);c.textContent="已複製"}catch(_){c.textContent="請手動複製"}setTimeout(()=>{c.textContent=t0},1500);return}
+  const dc=e.target.closest("[data-dc]");
+  if(dc){
+    const d=N.distributors.find(x=>x.code===dc.dataset.c);if(!d)return;
+    // 重新產生、停用會讓經銷商目前的登入立刻失效：按兩次確認
+    if(d.access_code&&dc.dataset.armed!=="1"){dc.dataset.armed="1";dc.textContent=dc.dataset.dc==="new"?"確定重新產生？舊代碼會失效":"確定停用？";setTimeout(()=>{if(dc.isConnected){dc.dataset.armed="";dc.textContent=dc.dataset.dc==="new"?"重新產生":"停用"}},4000);return}
+    dc.disabled=true;
+    try{
+      const r=await post("/api/admin/dist-code",{code:d.code,action:dc.dataset.dc});
+      const j=await r.json().catch(()=>({}));
+      if(!r.ok){$("dmsg").textContent=j.error||"更新失敗";dc.disabled=false;return}
+      d.access_code=j.accessCode;dRender();
+      $("dmsg").textContent=j.accessCode?`${d.code} 的查詢代碼：${j.accessCode}（按「複製給經銷商」可複製網址和代碼）`:`${d.code} 的查詢代碼已停用`;
+    }catch(_){$("dmsg").textContent="更新失敗";dc.disabled=false}
+    return;
+  }
   const ed=e.target.closest("[data-edit]");
   if(ed){editing=editing===ed.dataset.edit?null:ed.dataset.edit;dRender();if(editing)$("ex").focus();return}
   if(e.target.id==="ecancel"){editing=null;dRender();return}
