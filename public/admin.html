@@ -471,7 +471,7 @@ function dRender(){
       <td style="white-space:nowrap"><input type="number" data-dsc="${esc(d.code)}" min="50" max="99" step="1" value="${esc(d.code in dsc?dsc[d.code]:(d.discount??""))}" placeholder="—" aria-label="${esc(d.code)} 折扣" style="width:64px"> 折</td>
       <td style="white-space:nowrap"><span class="muted">${esc(url)}</span> <button type="button" class="ghost small" data-copy="${esc(url)}">複製</button></td>
       <td style="white-space:nowrap">${d.access_code
-        ?`<code style="font-size:15px">${esc(d.access_code)}</code> <button type="button" class="ghost small" data-copy="${esc(`年菜訂單查詢（${d.name||d.code}）\n網址：${location.origin}/dist.html\n查詢代碼：${d.access_code}`)}">複製給經銷商</button> <button type="button" class="ghost small" data-dc="new" data-c="${esc(d.code)}">重新產生</button> <button type="button" class="ghost small" data-dc="clear" data-c="${esc(d.code)}">停用</button>`
+        ?`<code style="font-size:15px">${esc(d.access_code)}</code> <button type="button" class="ghost small" data-copy="${esc(d.access_code)}">複製代碼</button> <button type="button" class="ghost small" data-copy="${esc(`查詢代碼：${d.access_code}\n年菜訂單查詢網址：${location.origin}/dist.html\n（${d.name||d.code} 專用，打開網址後輸入代碼即可查看您的訂單）`)}">複製通知文字</button> <button type="button" class="ghost small" data-dc="new" data-c="${esc(d.code)}">重新產生</button> <button type="button" class="ghost small" data-dc="clear" data-c="${esc(d.code)}">停用</button>`
         :`<span class="muted">未發</span> <button type="button" class="ghost small" data-dc="new" data-c="${esc(d.code)}">產生代碼</button>`}</td>
       <td style="white-space:nowrap"><span class="tag ${own?"own":""}">${own?"自訂":"使用預設"}</span> <button type="button" class="ghost small" data-edit="${esc(d.code)}">${editing===d.code?"收合":"編輯"}</button></td></tr>`;
     if(editing===d.code){
@@ -498,7 +498,7 @@ async function saveNotice(target,text,msgEl){
 }
 $("dt").addEventListener("click",async e=>{
   const c=e.target.closest("[data-copy]");
-  if(c){const t0=c.textContent;try{await navigator.clipboard.writeText(c.dataset.copy);c.textContent="已複製"}catch(_){c.textContent="請手動複製"}setTimeout(()=>{c.textContent=t0},1500);return}
+  if(c){const t0=c.textContent;try{await navigator.clipboard.writeText(c.dataset.copy);c.textContent="已複製";if(c.closest("td")&&c.dataset.copy.includes("dist.html")||/^[a-z0-9]{4}-[a-z0-9]{4}$/.test(c.dataset.copy))$("dmsg").textContent="已複製："+c.dataset.copy.replace(/\n/g,"　")}catch(_){c.textContent="請手動複製";$("dmsg").textContent=c.dataset.copy.replace(/\n/g,"　")}setTimeout(()=>{c.textContent=t0},1500);return}
   const dc=e.target.closest("[data-dc]");
   if(dc){
     const d=N.distributors.find(x=>x.code===dc.dataset.c);if(!d)return;
@@ -510,7 +510,7 @@ $("dt").addEventListener("click",async e=>{
       const j=await r.json().catch(()=>({}));
       if(!r.ok){$("dmsg").textContent=j.error||"更新失敗";dc.disabled=false;return}
       d.access_code=j.accessCode;dRender();
-      $("dmsg").textContent=j.accessCode?`${d.code} 的查詢代碼：${j.accessCode}（按「複製給經銷商」可複製網址和代碼）`:`${d.code} 的查詢代碼已停用`;
+      $("dmsg").textContent=j.accessCode?`${d.code} 的查詢代碼：${j.accessCode}（「複製代碼」只複製代碼；「複製通知文字」連同網址一起複製，可直接貼到 LINE）`:`${d.code} 的查詢代碼已停用`;
     }catch(_){$("dmsg").textContent="更新失敗";dc.disabled=false}
     return;
   }

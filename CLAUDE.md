@@ -54,7 +54,7 @@
 - API：`/api/dist/login|logout|data|export` → rewrite 到 `api/d/[action].js`（第 5 個函式）。登入 cookie `nc_dist`（30 天），內容含經銷商代碼與 `access_ver`，以 SESSION_SECRET 簽章（前綴 `dist|`，和後台 token 不能互換）；每次請求都回資料庫確認經銷商仍啟用、仍有代碼、版本相符。
 - 經銷商代碼一律取自登入身分，**不採用網址上的 d 參數**；欄位白名單在 `lib/handlers/dist/data.js` 的 `FIELDS`。
 - 錯代碼 5 次鎖 15 分鐘（`login_attempts` 以 `dist:` 前綴記錄，與後台、出貨分開計算；全站上限共用 `lib/login.js` 的 `lockedOut`）。
-- 後台「設定」：每家「產生代碼／重新產生／停用」（`POST /api/admin/dist-code { code, action: 'new'|'clear' }`），重新產生和停用要按兩次確認，舊登入立刻失效；「複製給經銷商」會複製網址與代碼。
+- 後台「設定」：每家「產生代碼／重新產生／停用」（`POST /api/admin/dist-code { code, action: 'new'|'clear' }`），重新產生和停用要按兩次確認，舊登入立刻失效；「複製代碼」只複製代碼，「複製通知文字」複製代碼＋網址的通知（代碼放第一行），複製後設定頁下方會顯示複製了什麼。
 
 ## 訂單列表分頁（2026-12-15）
 - 前端分頁（資料仍一次讀回，上限 3000 筆）：預設每頁 50 筆，可選 20／50／100／全部（存在瀏覽器 localStorage `nc_psize`）。換篩選或搜尋回第 1 頁；改狀態、付款、日期等重新讀取時留在原頁。表頭「全選」只選本頁，換頁後勾選保留；上方統計、匯出 Excel 都是全部符合的訂單。
