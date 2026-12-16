@@ -50,8 +50,8 @@
 - 2026-12-15 已依 Brandon 確認，將 d10、d11 當時全部 8 張有效訂單（N1211-0006、N1211-0008、N1213-0011、N1214-0013、N1214-0045～0048）補算 88 折，合計折扣 2,308 元，運費均未變。
 
 ## 經銷商查詢頁（2026-12-16）
-- `/dist.html`：經銷商輸入曉韻發的查詢代碼（`distributors.access_code`）後，只看得到自己那家的有效訂單（含客人姓名電話地址、出貨與付款狀態、折扣），可篩選、可匯出 Excel；**不能修改，看不到後台備註、照片、已刪除的訂單**。
-- API：`/api/dist/login|logout|data|export` → rewrite 到 `api/d/[action].js`（第 5 個函式）。登入 cookie `nc_dist`（30 天），內容含經銷商代碼與 `access_ver`，以 SESSION_SECRET 簽章（前綴 `dist|`，和後台 token 不能互換）；每次請求都回資料庫確認經銷商仍啟用、仍有代碼、版本相符。
+- `/dist.html`：經銷商輸入曉韻發的查詢代碼（`distributors.access_code`）後，只看得到自己那家的有效訂單（含客人姓名電話地址、出貨與付款狀態、折扣），可篩選、可匯出 Excel；也看得到物流單照片（`/api/dist/photo?id=`，伺服器會再確認照片屬於該經銷商的未刪除訂單）。**不能修改，看不到後台備註、已刪除的訂單**。
+- API：`/api/dist/login|logout|data|export` → rewrite 到 `api/d/[action].js`（第 5 個函式；動作 login／logout／data／export／photo）。登入 cookie `nc_dist`（30 天），內容含經銷商代碼與 `access_ver`，以 SESSION_SECRET 簽章（前綴 `dist|`，和後台 token 不能互換）；每次請求都回資料庫確認經銷商仍啟用、仍有代碼、版本相符。
 - 經銷商代碼一律取自登入身分，**不採用網址上的 d 參數**；欄位白名單在 `lib/handlers/dist/data.js` 的 `FIELDS`。
 - 錯代碼 5 次鎖 15 分鐘（`login_attempts` 以 `dist:` 前綴記錄，與後台、出貨分開計算；全站上限共用 `lib/login.js` 的 `lockedOut`）。
 - 後台「設定」：每家「產生代碼／重新產生／停用」（`POST /api/admin/dist-code { code, action: 'new'|'clear' }`），重新產生和停用要按兩次確認，舊登入立刻失效；「複製代碼」只複製代碼，「複製通知文字」複製代碼＋網址的通知（代碼放第一行），複製後設定頁下方會顯示複製了什麼。

@@ -4,6 +4,7 @@ const H = {
   logout: require('../../lib/handlers/dist/logout'),
   data: require('../../lib/handlers/dist/data'),
   export: require('../../lib/handlers/dist/export'),
+  photo: require('../../lib/handlers/dist/photo'),
 };
 module.exports = (req, res) => {
   const a = String((req.query && req.query.action) || '');
